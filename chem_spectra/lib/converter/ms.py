@@ -287,7 +287,7 @@ class MSConverter:
             for idx in range(spectrum_count):
                 try:
                     data = runs[idx+1]
-                except Exception as e:
+                except Exception:
                     # cannot retrieve data from scan id, just add an empty spectra
                     spectra.append(np.array([]))
                     continue

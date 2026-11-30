@@ -4,7 +4,6 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 
@@ -288,7 +287,6 @@ def _extract_ms_page_first_page_from_path(path: str) -> tuple[list[float], list[
             for raw in handle:
                 line = raw.rstrip("\n\r")
                 lines.append(line)
-                idx = len(lines) - 1
                 lu = line.upper()
                 if lu.startswith("##$CSTHRESHOLD"):
                     _, _, r = line.partition("=")

@@ -53,7 +53,7 @@ def test_simulate_nmr_1H_valid_molfile(parameters):
     assert jbcv is not None
     assert isinstance(jbcv, TestConverterObject)
 
-def test_simulate_nmr_1H_valid_molfile(parameters):
+def test_simulate_nmr_13C_valid_molfile(parameters):
     with open(target_dir + source_dir + '/molfile/svs813f1_B.mol', 'rb') as f:
         molfile = FileContainer(FileStorage(f))
 

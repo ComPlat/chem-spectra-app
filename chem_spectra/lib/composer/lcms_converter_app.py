@@ -2,7 +2,6 @@ import re
 import tempfile
 import json
 import logging
-from typing import Optional
 
 from chem_spectra.lib.external.chemotion_converter_lcms import (
     lcms_preview_image_from_jdx_files,

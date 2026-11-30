@@ -1,7 +1,6 @@
 import logging
 import os
 import tempfile
-from typing import Optional
 
 from chem_spectra.lib.composer.lcms_converter_app import (
     LCMSConverterAppComposer,

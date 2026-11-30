@@ -32,7 +32,6 @@ same toggle. What none of them do is rewrite the stored trace.
 
 import io
 import json
-import logging
 import re
 
 import numpy as np

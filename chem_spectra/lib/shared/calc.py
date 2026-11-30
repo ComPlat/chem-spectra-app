@@ -70,9 +70,7 @@ def cal_slope(x1, y1, x2, y2):
     return (y2-y1)/(x2-x1)
 
 def cal_area_multiplicity(xL, xU, data_xs, data_ys):
-    y_max, y_min = np.max(data_ys), np.min(data_ys)
-    h = y_max - y_min
-    
+    y_max = np.max(data_ys)
     iL, iU = len(data_xs)-1, 0
     for (idx, point_x) in enumerate(data_xs):
         if (xL <= point_x and point_x <= xU):

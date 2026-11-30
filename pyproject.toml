@@ -60,14 +60,28 @@ repository = "https://github.com/ComPlat/chem-spectra-app"
 py-modules = []
 
 
-# Modernization only: pyupgrade (UP) keeps the code on current-Python idioms.
-# The target is the floor `requires-python` promises, so a fix suggested here
-# cannot break on any version the package claims to support.
+# UP keeps the code on current-Python idioms; F catches unused and undefined
+# names; E722 refuses a bare `except:`, which turns any error -- a bug as much
+# as a bad file -- into a silent default. The target is the floor
+# `requires-python` promises, so a fix suggested here cannot break on any
+# version the package claims to support.
 [tool.ruff]
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["UP"]
+select = ["UP", "F", "E722"]
+
+# A ratchet: the files that still hold a bare `except:`. Remove a file once
+# its handlers catch what they are meant to; never add one.
+[tool.ruff.lint.per-file-ignores]
+"chem_spectra/controller/helper/share.py" = ["E722"]
+"chem_spectra/lib/converter/fid/base.py" = ["E722"]
+"chem_spectra/lib/converter/fid/bruker.py" = ["E722"]
+"chem_spectra/lib/converter/jcamp/base.py" = ["E722"]
+"chem_spectra/lib/converter/ms.py" = ["E722"]
+"chem_spectra/lib/converter/share.py" = ["E722"]
+"chem_spectra/lib/shared/calc.py" = ["E722"]
+"chem_spectra/model/transformer.py" = ["E722"]
 
 [tool.mypy]
 python_version = "3.14"
