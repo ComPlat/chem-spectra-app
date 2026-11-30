@@ -90,7 +90,7 @@ ignore_errors = true
 # The other 51 are enforced from day one and cannot regress.
 module = [
     "chem_spectra.lib.composer.lcms_converter_app",
-    "chem_spectra.lib.composer.technique",
+    "chem_spectra.lib.composer.curve",
     "chem_spectra.lib.converter.bagit.base",
     "chem_spectra.lib.converter.bagit.lcms_builder",
     "chem_spectra.lib.converter.fid.base",
