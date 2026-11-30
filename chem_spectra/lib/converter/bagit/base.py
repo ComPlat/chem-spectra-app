@@ -351,17 +351,17 @@ class BagItBaseConverter:
             # PLOT label
             if composer._technique().x_axis == 'xrd':
                 waveLength = composer.core.params['waveLength']
-                label = "X ({}), WL={} {}".format(composer.core.label['x'], waveLength['value'], waveLength['unit'])    # noqa: E501
+                label = f"X ({composer.core.label['x']}), WL={waveLength['value']} {waveLength['unit']}"    # noqa: E501
                 plt.xlabel((label), fontsize=18)
             elif (composer._technique().cyclic_voltammetry):
-                plt.xlabel("{}".format(composer.core.label['x']), fontsize=18)
+                plt.xlabel(f"{composer.core.label['x']}", fontsize=18)
             else:
-                plt.xlabel("X ({})".format(composer.core.label['x']), fontsize=18)
+                plt.xlabel(f"X ({composer.core.label['x']})", fontsize=18)
 
             if (composer._technique().cyclic_voltammetry):
-                plt.ylabel("{}".format(composer.core.label['y']), fontsize=18)
+                plt.ylabel(f"{composer.core.label['y']}", fontsize=18)
             else:
-                plt.ylabel("Y ({})".format(composer.core.label['y']), fontsize=18)
+                plt.ylabel(f"Y ({composer.core.label['y']})", fontsize=18)
 
         inverted = [
             bool(getattr(c.core, 'draw_y_inverted', False))
@@ -406,7 +406,7 @@ class BagItBaseConverter:
             if exp != 0:
                 ax.text(
                     0.0, 1,
-                    r"$\times 10^{%d}$" % exp,
+                    rf"$\times 10^{{{int(exp)}}}$",
                     transform=ax.transAxes,
                     ha='left', va='bottom',
                     fontsize=14,

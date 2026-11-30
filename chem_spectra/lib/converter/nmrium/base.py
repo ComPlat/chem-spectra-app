@@ -246,26 +246,20 @@ class NMRiumDataConverter:
 
         for idx, mpy in enumerate(arr_multiplicites):
             mpy_itg_table.extend([
-                '({}, {}, {}, {}, {}, {}, {}, {}{})\n'.format(
-                    idx + 1,
-                    mpy['xExtent']['xL'],
-                    mpy['xExtent']['xU'] ,
-                    calc_mpy_center(mpy['peaks'], 0, mpy['mpyType']),   # noqa: E501
-                    float(mpy['area']/max_area_value) * 1.0,
-                    idx + 1,
-                    mpy['mpyType'],
-                    ascii_uppercase[idx],
-                    coupling_string(mpy['js']),
-                ),
+                f"({idx + 1}, "
+                f"{mpy['xExtent']['xL']}, "
+                f"{mpy['xExtent']['xU']}, "
+                f"{calc_mpy_center(mpy['peaks'], 0, mpy['mpyType'])}, "
+                f"{float(mpy['area']/max_area_value) * 1.0}, "
+                f"{idx + 1}, "
+                f"{mpy['mpyType']}, "
+                f"{ascii_uppercase[idx]}"
+                f"{coupling_string(mpy['js'])})\n",
             ])
 
             for p in mpy['peaks']:
                 mpy_pks_table.extend([
-                    '({}, {}, {})\n'.format(
-                                idx+1,
-                                p['x'],
-                                p['y'],
-                            ),
+                    f"({idx+1}, {p['x']}, {p['y']})\n",
                 ])
         return mpy_itg_table, mpy_pks_table
 
@@ -326,11 +320,7 @@ class NMRiumDataConverter:
 
         for itg_value in itg_table_arr:
             return_arr.extend([
-                '({}, {}, {})\n'.format(
-                    itg_value['xL'],
-                    itg_value['xU'] ,
-                    float(itg_value['area']/max_area_value)
-                ),
+                f"({itg_value['xL']}, {itg_value['xU']}, {float(itg_value['area']/max_area_value)})\n",
             ])
 
         return return_arr
