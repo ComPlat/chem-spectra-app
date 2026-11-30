@@ -87,26 +87,5 @@ select = ["UP", "F", "E722"]
 python_version = "3.14"
 ignore_missing_imports = true
 
-# Type checking is a ratchet. The whole tree is checked; the modules listed
-# below carry pre-existing errors and are exempted for now.
-#
-# The list only ever gets shorter: when a change makes a module type-clean,
-# delete its entry in the same commit. Never add an entry -- that would mean a
-# clean module regressed, which is what this gate exists to prevent.
-#
-# This buys more than expected for an untyped codebase: 51 of 57 modules are
-# already clean, so the gate really does guard most of the tree. The six below
-# are the LC/MS and BagIt paths plus two single-error modules that the open PR
-# stack rewrites anyway.
-[[tool.mypy.overrides]]
-ignore_errors = true
-# 21 errors across these 6 of 57 modules when the gate was introduced.
-# The other 51 are enforced from day one and cannot regress.
-module = [
-    "chem_spectra.lib.composer.lcms_converter_app",
-    "chem_spectra.lib.composer.curve",
-    "chem_spectra.lib.converter.bagit.base",
-    "chem_spectra.lib.converter.bagit.lcms_builder",
-    "chem_spectra.lib.converter.fid.base",
-    "chem_spectra.lib.external.chemotion_converter_lcms",
-]
+# The whole tree is type-checked, with no exemptions. Keep it that way: fix
+# a new error rather than adding a [[tool.mypy.overrides]] entry.

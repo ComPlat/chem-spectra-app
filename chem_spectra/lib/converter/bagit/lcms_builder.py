@@ -1,6 +1,7 @@
 import logging
 import os
 import tempfile
+from typing import IO
 
 from chem_spectra.lib.composer.lcms_converter_app import (
     LCMSConverterAppComposer,
@@ -97,7 +98,7 @@ def classify_lcms_stems(jcamp_paths: list[str]) -> list[str]:
     return resolved
 
 
-def _copy_to_named_tmp(path: str) -> tempfile.NamedTemporaryFile:
+def _copy_to_named_tmp(path: str) -> IO[bytes]:
     base = os.path.basename(path)
     suffix = f'_{base}' if base else (os.path.splitext(path)[1] or '')
     tf = tempfile.NamedTemporaryFile(suffix=suffix)
@@ -128,7 +129,7 @@ def build_lcms_composer(
 
     ordered_paths: list[str] = sorted(jcamp_paths)
 
-    tmp_files: list[tempfile.NamedTemporaryFile] = []
+    tmp_files: list[IO[bytes]] = []
     try:
         for path in ordered_paths:
             tmp_files.append(_copy_to_named_tmp(path))

@@ -33,7 +33,7 @@ lint:
 lint-fix:
     uv run ruff check chem_spectra tests --fix
 
-# static type checking; the exemption list lives in pyproject.toml
+# static type checking of the whole tree (no exempted modules)
 mypy:
     uv run mypy chem_spectra
 

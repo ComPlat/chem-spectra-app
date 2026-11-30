@@ -18,8 +18,7 @@ jobs:
       run: uv sync --frozen --all-groups
     - name: Lint (ruff)
       run: just lint
-    # Whole-tree check. Modules with pre-existing errors are exempted via
-    # [[tool.mypy.overrides]] in pyproject.toml; that list only ever shrinks.
+    # Whole-tree check, with no exempted modules.
     - name: Type check (mypy)
       run: just mypy
 
