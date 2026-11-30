@@ -138,8 +138,8 @@ def test_technique_rendering_contract(key, render, tmp_path):
 
     assert drawn['threshold'] == threshold, f'threshold for {key}'
     assert drawn['orientation'] == orientation, f'x-orientation for {key}'
-    assert _x_style(drawn['xlabel']) == x_style, 'x-label style for {} ({!r})'.format(key, drawn['xlabel'])
-    assert _y_style(drawn['ylabel']) == y_style, 'y-label style for {} ({!r})'.format(key, drawn['ylabel'])
+    assert _x_style(drawn['xlabel']) == x_style, f"x-label style for {key} ({drawn['xlabel']!r})"
+    assert _y_style(drawn['ylabel']) == y_style, f"y-label style for {key} ({drawn['ylabel']!r})"
 
 
 def test_matrix_covers_every_mapped_technique():

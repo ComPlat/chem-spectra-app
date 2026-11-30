@@ -68,7 +68,7 @@ class FidHasBruckerProcessed:
         processed_dic = dic
         udic = ng.bruker.guess_udic(processed_dic, data).get(0) or {}
         # process dic
-        processed_dic['.OBSERVENUCLEUS'] = '^{}'.format(udic.get('label'))
+        processed_dic['.OBSERVENUCLEUS'] = f"^{udic.get('label')}"
         processed_dic['.OBSERVEFREQUENCY'] = [udic.get('obs')]
         processed_dic['.SOLVENTNAME'] = processed_dic.get('acqus', {}).get('SOLVENT')
         processed_dic['.SHIFTREFERENCE'] = processed_dic.get('acqus', {}).get('SOLVENT')
@@ -81,7 +81,7 @@ class FidHasBruckerProcessed:
         processed_dic['LASTX'] = [pt_tail]
         processed_dic['XUNITS'] = ['PPM']
         processed_dic['YUNITS'] = ['ARBITRARY']
-        processed_dic['TITLE'] = ['FID {}'.format('.'.join(fname.split('.')[:-1]))]
+        processed_dic['TITLE'] = [f"FID {'.'.join(fname.split('.')[:-1])}"]
         processed_dic['$CSSOLVENTX']     = [f'{offset:.6f}']
         processed_dic['$CSSOLVENTVALUE'] = ['0.000000']
         processed_dic['$CSSOLVENTNAME']  = ['AUTO-OFFSET']

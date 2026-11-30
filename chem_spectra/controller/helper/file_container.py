@@ -56,7 +56,7 @@ class FileContainer:
         return self
 
     def temp_file(self, prefix=None):
-        suffix = '.{}'.format(self.name.split('.')[-1])
+        suffix = f".{self.name.split('.')[-1]}"
         tf = tempfile.NamedTemporaryFile(suffix=suffix)
         tf.write(self.bcore)
         tf.seek(0)

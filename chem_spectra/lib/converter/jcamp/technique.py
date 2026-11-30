@@ -671,10 +671,10 @@ class JcampTechniqueConverter:
             # forces the % label, so the spectrum could not be recovered
             # through the API.
             raise UnconvertibleSpectrum(
-                'a transmittance conversion is not meaningful here: {} does '
-                'not measure absorption through a sample, and the file '
-                'declares no absorbance unit'
-                .format(self.technique.key or 'this technique')
+                'a transmittance conversion is not meaningful here: '
+                f"{self.technique.key or 'this technique'} does not measure "
+                'absorption through a sample, and the file declares no '
+                'absorbance unit'
             )
         if self.__carries_integrals():
             # An area under absorbance is proportional to concentration; the

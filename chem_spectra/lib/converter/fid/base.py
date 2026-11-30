@@ -34,7 +34,7 @@ class FidBaseConverter:
         dic, data = ng.bruker.read(target_dir)
         udic = ng.bruker.guess_udic(dic, data).get(0) or {}
         # process dic
-        dic['.OBSERVENUCLEUS'] = '^{}'.format(udic.get('label'))
+        dic['.OBSERVENUCLEUS'] = f"^{udic.get('label')}"
         dic['.OBSERVEFREQUENCY'] = [udic.get('obs')]
         dic['.SOLVENTNAME'] = dic.get('acqus', {}).get('SOLVENT')
         dic['.SHIFTREFERENCE'] = dic.get('acqus', {}).get('SOLVENT')
@@ -48,7 +48,7 @@ class FidBaseConverter:
         dic['LASTX'] = [pt_tail]
         dic['XUNITS'] = ['PPM']
         dic['YUNITS'] = ['ARBITRARY']
-        dic['TITLE'] = ['FID {}'.format('.'.join(fname.split('.')[:-1]))]
+        dic['TITLE'] = [f"FID {'.'.join(fname.split('.')[:-1])}"]
         dic['$CSSOLVENTX']     = [f'{offset:.6f}']
         dic['$CSSOLVENTVALUE'] = ['0.000000']
         dic['$CSSOLVENTNAME']  = ['AUTO-OFFSET']

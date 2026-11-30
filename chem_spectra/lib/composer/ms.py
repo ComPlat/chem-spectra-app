@@ -23,14 +23,14 @@ class MSComposer(BaseComposer):
             TEXT_SPECTRUM_ORIG,
             f'##TITLE={self.title}\n',
             '##JCAMP-DX=5.00\n',
-            '##DATA TYPE={}\n'.format('MASS SPECTRUM'),
+            '##DATA TYPE=MASS SPECTRUM\n',
             '##DATA CLASS= NTUPLES\n',
             '##ORIGIN=\n',
             '##OWNER=\n',
             '##SPECTROMETER/DATA SYSTEM=\n',
-            '##.SPECTROMETER TYPE={}\n'.format(self.core.dic.get('SPECTROMETER TYPE', '')),  # TRAP     # noqa: E501
-            '##.INLET={}\n'.format(self.core.dic.get('INLET', '')),  # GC
-            '##.IONIZATION MODE={}\n'.format(self.core.dic.get('IONIZATION MODE', '')),  # EI+  # noqa: E501
+            f"##.SPECTROMETER TYPE={self.core.dic.get('SPECTROMETER TYPE', '')}\n",  # TRAP     # noqa: E501
+            f"##.INLET={self.core.dic.get('INLET', '')}\n",  # GC
+            f"##.IONIZATION MODE={self.core.dic.get('IONIZATION MODE', '')}\n",  # EI+  # noqa: E501
             '##$CSCATEGORY=SPECTRUM\n',
             f'##$CSSCANAUTOTARGET={self.core.auto_scan}\n',
             f'##$CSSCANEDITTARGET={self.core.edit_scan or self.core.auto_scan}\n',
@@ -39,10 +39,10 @@ class MSComposer(BaseComposer):
         ]
 
     def __gen_ntuples_begin(self):
-        return ['##NTUPLES={}\n'.format('MASS SPECTRUM')]
+        return ['##NTUPLES=MASS SPECTRUM\n']
 
     def __gen_ntuples_end(self):
-        return ['##END NTUPLES={}\n'.format('MASS SPECTRUM')]
+        return ['##END NTUPLES=MASS SPECTRUM\n']
 
     def __gen_config(self):
         return [
@@ -63,7 +63,7 @@ class MSComposer(BaseComposer):
         lines = []
         for idx, dt in enumerate(self.core.datatables):
             lines.append(f'##PAGE={idx + 1}\n')
-            lines.append('##NPOINTS={}\n'.format(dt['pts']))
+            lines.append(f"##NPOINTS={dt['pts']}\n")
             lines.append(TEXT_MS_DATA_TABLE)
             lines.extend(dt['dt'])
         return ''.join(lines)

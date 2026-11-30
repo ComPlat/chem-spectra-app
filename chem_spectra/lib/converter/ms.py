@@ -150,7 +150,7 @@ class MSConverter:
             'msconvert_docker',
             'wine',
             'msconvert',
-            '/data/{}/{}'.format(self.hash_str, self.tf.name.split('/')[-1]),
+            f"/data/{self.hash_str}/{self.tf.name.split('/')[-1]}",
             '-o',
             f'/data/{self.hash_str}',
             '--simAsSpectra',
@@ -199,7 +199,7 @@ class MSConverter:
             detail = (result.stderr or result.stdout or '').strip()
             raise MSConverterUnavailable(
                 'the msconvert service could not be reached, or refused the '
-                'command{}'.format(': ' + detail if detail else ''))
+                f"command{': ' + detail if detail else ''}")
 
     def __get_mzml_path(self):
         fname = ''.join(self.tf.name.split('/')[-1])

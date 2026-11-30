@@ -91,10 +91,10 @@ class BaseComposer:
             '##DATA CLASS=PEAKTABLE\n',
             f'##$CSCATEGORY={category}\n',
             f'##$CSTHRESHOLD={self.core.threshold}\n',
-            '##MAXX={}\n'.format(self.core.boundary['x']['max']),
-            '##MAXY={}\n'.format(self.core.boundary['y']['max']),
-            '##MINX={}\n'.format(self.core.boundary['x']['min']),
-            '##MINY={}\n'.format(self.core.boundary['y']['min'])
+            f"##MAXX={self.core.boundary['x']['max']}\n",
+            f"##MAXY={self.core.boundary['y']['max']}\n",
+            f"##MINX={self.core.boundary['x']['min']}\n",
+            f"##MINY={self.core.boundary['y']['min']}\n"
         ]
 
     def __create_sample_description(self):
@@ -113,9 +113,9 @@ class BaseComposer:
         ref_value = ref_value if is_number(ref_value) else 0
         select_x = select_x if is_number(select_x) else 0
         spl_desc = [
-            '##$CSSOLVENTNAME={}\n'.format(ref_name or ''),
-            '##$CSSOLVENTVALUE={}\n'.format(ref_value or '0'),
-            '##$CSSOLVENTX={}\n'.format(select_x or '0'),
+            f"##$CSSOLVENTNAME={ref_name or ''}\n",
+            f"##$CSSOLVENTVALUE={ref_value or '0'}\n",
+            f"##$CSSOLVENTX={select_x or '0'}\n",
         ]
 
         detector = self.core.params.get('detector')
@@ -338,17 +338,15 @@ class BaseComposer:
         table = []
         for idx, mpy in enumerate(mpy_stack):
             table.append(
-                '({}, {}, {}, {}, {}, {}, {}, {}{})\n'.format(
-                    idx + 1,
-                    mpy['xExtent']['xL'] - self.refShift,
-                    mpy['xExtent']['xU'] - self.refShift,
-                    calc_mpy_center(mpy['peaks'], self.refShift, mpy['mpyType']),   # noqa: E501
-                    float(mpy.get('area', 1)) * self.refArea,
-                    idx + 1,
-                    mpy['mpyType'],
-                    ascii_uppercase[idx],
-                    coupling_string(mpy.get('js', [])),
-                )
+                f"({idx + 1}, "
+                f"{mpy['xExtent']['xL'] - self.refShift}, "
+                f"{mpy['xExtent']['xU'] - self.refShift}, "
+                f"{calc_mpy_center(mpy['peaks'], self.refShift, mpy['mpyType'])}, "
+                f"{float(mpy.get('area', 1)) * self.refArea}, "
+                f"{idx + 1}, "
+                f"{mpy['mpyType']}, "
+                f"{ascii_uppercase[idx]}"
+                f"{coupling_string(mpy.get('js', []))})\n"
             )
         return table
 
@@ -437,11 +435,7 @@ class BaseComposer:
                         break
                 for p in mk['peaks']:
                     table.extend([
-                        '({}, {}, {})\n'.format(
-                            mk_idx,
-                            p['x'] - self.refShift,
-                            p['y'],
-                        ),
+                        f"({mk_idx}, {p['x'] - self.refShift}, {p['y']})\n",
                     ])
             return table
         elif core_mpy.get('edited'):

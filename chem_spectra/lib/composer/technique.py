@@ -122,8 +122,8 @@ class TechniqueComposer(BaseComposer):
             f'##DATA TYPE={self.core.datatype}\n',
             '##DATA CLASS=XYDATA\n',
             '##$CSCATEGORY=SPECTRUM\n',
-            '##ORIGIN={}\n'.format(extrac_dic(self.core, 'ORIGIN')),
-            '##OWNER={}\n'.format(extrac_dic(self.core, 'OWNER')),
+            f"##ORIGIN={extrac_dic(self.core, 'ORIGIN')}\n",
+            f"##OWNER={extrac_dic(self.core, 'OWNER')}\n",
         ]
 
     def __calc_nucleus_by_boundary(self):
@@ -170,16 +170,16 @@ class TechniqueComposer(BaseComposer):
 
     def __header_params(self):
         return [
-            '##XUNITS={}\n'.format(self.core.label['x']),
-            '##YUNITS={}\n'.format(self.core.label['y']),
-            '##XFACTOR={}\n'.format(self.core.factor['x']),
-            '##YFACTOR={}\n'.format(self.core.factor['y']),
+            f"##XUNITS={self.core.label['x']}\n",
+            f"##YUNITS={self.core.label['y']}\n",
+            f"##XFACTOR={self.core.factor['x']}\n",
+            f"##YFACTOR={self.core.factor['y']}\n",
             f'##FIRSTX={self.core.first_x}\n',
             f'##LASTX={self.core.last_x}\n',
-            '##MAXX={}\n'.format(self.core.boundary['x']['max']),
-            '##MAXY={}\n'.format(self.core.boundary['y']['max']),
-            '##MINX={}\n'.format(self.core.boundary['x']['min']),
-            '##MINY={}\n'.format(self.core.boundary['y']['min'])
+            f"##MAXX={self.core.boundary['x']['max']}\n",
+            f"##MAXY={self.core.boundary['y']['max']}\n",
+            f"##MINX={self.core.boundary['x']['min']}\n",
+            f"##MINY={self.core.boundary['y']['min']}\n"
         ] + self.__header_processing()
 
     def __header_processing(self):
@@ -654,9 +654,7 @@ class TechniqueComposer(BaseComposer):
             # display the x and y value of each peak, the reference pair too
             for xs_, ys_ in ((x_peaks, y_peaks), (x_peaks_ref, y_peaks_ref)):
                 for x_pos, y_peak in zip(xs_, ys_):
-                    peak_label = 'x: {x}\ny: {y}'.format(
-                        x=f'{x_pos:.2e}', y=f'{y_peak:.2e}',
-                    )
+                    peak_label = f'x: {x_pos:.2e}\ny: {y_peak:.2e}'
                     plt.text(x_pos, y_peak + h * 0.1, peak_label)
 
         if x_peaks:
@@ -683,7 +681,7 @@ class TechniqueComposer(BaseComposer):
                 plt.plot([xL, xU], [mpy_h, mpy_h], color='#DA70D6')
                 plt.plot([xL, xL], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
                 plt.plot([xU, xU], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
-                plt.text((xL + xU) / 2, mpy_h - h * 0.01, '{:0.3f} ({})'.format(calc_mpy_center(mpy['peaks'], refShift, typ), typ), color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self.__rotated_anchor())  # noqa: E501
+                plt.text((xL + xU) / 2, mpy_h - h * 0.01, f"{calc_mpy_center(mpy['peaks'], refShift, typ):0.3f} ({typ})", color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self.__rotated_anchor())  # noqa: E501
                 for p in mpy['peaks']:
                     x = p['x'] - refShift
                     plt.plot([x, x], [mpy_h, mpy_h + h * 0.02], color='#DA70D6')
@@ -743,7 +741,7 @@ class TechniqueComposer(BaseComposer):
         # PLOT label
         if self._technique().x_axis == 'xrd':
             waveLength = self.core.params['waveLength']
-            label = "X ({}), WL={} {}".format(self.core.label['x'], waveLength['value'], waveLength['unit'])    # noqa: E501
+            label = f"X ({self.core.label['x']}), WL={waveLength['value']} {waveLength['unit']}"    # noqa: E501
             plt.xlabel((label), fontsize=18)
         else:
             plt.xlabel(self.__x_label(), fontsize=18)
@@ -804,18 +802,18 @@ class TechniqueComposer(BaseComposer):
     def __x_label(self):
         style = self._technique().x_axis
         if style == 'raw':
-            return "{}".format(self.core.label['x'])
+            return f"{self.core.label['x']}"
         if style == 'chemical_shift':
-            return "Chemical shift ({})".format(self.core.label['x'].lower())
-        return "X ({})".format(self.core.label['x'])
+            return f"Chemical shift ({self.core.label['x'].lower()})"
+        return f"X ({self.core.label['x']})"
 
     def __y_label(self):
         style = self._technique().y_axis
         if style == 'raw':
-            return "{}".format(self.core.label['y'])
+            return f"{self.core.label['y']}"
         if style == 'intensity':
-            return "Intensity ({})".format(self.core.label['y'].lower())
-        return "Y ({})".format(self.core.label['y'])
+            return f"Intensity ({self.core.label['y'].lower()})"
+        return f"Y ({self.core.label['y']})"
 
     def __uses_auc_drawing(self):
         return self._technique().visual_split
@@ -948,7 +946,7 @@ class TechniqueComposer(BaseComposer):
                     x_pos = mygroup_x[j]
                     y_pos = mygroup_y[j] + h * 0.5
                     x_float = f'{x_pos:.2f}'
-                    peak_label = f'{x_float}'
+                    peak_label = x_float
                     if j >= middle_idx:
                         x_text = -(w * 0.01) * (middle_idx - j)
                     elif j < middle_idx:
@@ -971,7 +969,7 @@ class TechniqueComposer(BaseComposer):
                 x_pos = mygroup_x[0]
                 y_pos = mygroup_y[0] + h * 0.18
                 x_float = f'{x_pos:.2f}'
-                peak_label = f'{x_float}'
+                peak_label = x_float
                 ax.annotate(peak_label,
                     xy=(x_pos, y_pos), xycoords='data',
                     xytext=self.__label_offset(20), textcoords='offset points',

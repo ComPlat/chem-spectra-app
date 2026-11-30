@@ -150,8 +150,7 @@ class InferencerModel:
         if layout not in NMR_LAYOUTS:
             return outline(
                 UNUSABLE_REQUEST,
-                'NMR prediction covers {}, not {}.'.format(
-                    ', '.join(NMR_LAYOUTS), layout),
+                f"NMR prediction covers {', '.join(NMR_LAYOUTS)}, not {layout}.",
             )
 
         instance = cls(
