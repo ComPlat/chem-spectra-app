@@ -25,7 +25,7 @@ cov:
     uv run python -m coverage run --source=chem_spectra -m pytest -q
     uv run python -m coverage report
 
-# modernization lint (ruff pyupgrade rules, target py312)
+# modernization lint (ruff pyupgrade rules, target py314)
 lint:
     uv run ruff check chem_spectra tests
 

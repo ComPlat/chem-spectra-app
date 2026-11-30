@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "chem-spectra-app"
 version = "1.7.0"
-requires-python = ">= 3.12"
+requires-python = ">= 3.14"
 description = "A backend service to process files obtained from chemical spectroscopy."
 license = "MIT"
 readme = "README.md"
@@ -61,16 +61,16 @@ py-modules = []
 
 
 # Modernization only: pyupgrade (UP) keeps the code on current-Python idioms.
-# The target is the floor `requires-python` promises, not the version the image
-# runs, so a fix suggested here cannot break the 3.12 leg of the CI matrix.
+# The target is the floor `requires-python` promises, so a fix suggested here
+# cannot break on any version the package claims to support.
 [tool.ruff]
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["UP"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 ignore_missing_imports = true
 
 # Type checking is a ratchet. The whole tree is checked; the modules listed

@@ -2,7 +2,7 @@
 
 ## 1. Requirements
 
-- **Python ≥ 3.12.** CI tests 3.12 and 3.14; the `Dockerfile.p2d` image runs 3.14.
+- **Python ≥ 3.14.** CI tests 3.14, and the `Dockerfile.p2d` image runs it.
 - **[uv](https://docs.astral.sh/uv/)** for the environment and
   **[just](https://just.systems/)** for the recipes (`just` lists them).
 - **Docker**, for the msconvert sidecar that converts RAW mass-spectrometry files.
