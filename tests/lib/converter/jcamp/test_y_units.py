@@ -1019,7 +1019,7 @@ def test_a_header_less_single_row_is_seen(tmp_path):
         tmp_path, '$OBSERVEDMULTIPLETS',
         '\n(1, 6.31, 8.13, 7.11, 1.08, 1, m, A)')
     converter = JcampCurveConverter(JcampBaseConverter(str(source), {}))
-    has_rows = converter._JcampCurveConverter__record_has_rows
+    has_rows = converter._record_has_rows
     assert has_rows('$OBSERVEDMULTIPLETS') is True
     assert has_rows('$OBSERVEDINTEGRALS') is False
 

@@ -150,7 +150,7 @@ def test_a_three_column_table_gives_its_x_and_y():
         JcampCurveConverter,
     )
 
-    pairs = JcampCurveConverter._JcampCurveConverter__block_pairs
+    pairs = JcampCurveConverter._block_pairs
     xy = np.array([[[1.0, 10.0], [2.0, 20.0]]])          # (1, 2, 2)
     xyw = np.array([[[1.0, 10.0, 0.5], [2.0, 20.0, 0.6]]])  # (1, 2, 3)
     for data in (xy, xyw):
@@ -180,7 +180,7 @@ def test_the_peak_table_width_does_not_disturb_x_and_y():
     assert table.datatype == 'NMR PEAK TABLE'
     assert table.data.shape[:2] == (1, 55)
 
-    pairs = JcampCurveConverter._JcampCurveConverter__block_pairs
+    pairs = JcampCurveConverter._block_pairs
     x, y = pairs(table.data)
     assert len(x) == 55 and len(y) == 55
     assert x[0] == table.data[0][0][0]
