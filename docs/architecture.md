@@ -67,7 +67,8 @@ Important files:
 - `chem_spectra/controller/spectra_layout_api.py`
 - `chem_spectra/controller/helper/file_container.py`
 - `chem_spectra/controller/helper/refusal.py`
-- `chem_spectra/controller/helper/share.py`
+- `chem_spectra/controller/helper/params.py` (what a request asks for)
+- `chem_spectra/controller/helper/responses.py` (zip answers)
 
 Logic that belongs in controllers:
 

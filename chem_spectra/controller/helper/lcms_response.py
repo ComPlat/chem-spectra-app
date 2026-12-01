@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from flask import Response, make_response, send_file
 
 from chem_spectra.controller.helper.file_container import FileContainer
-from chem_spectra.controller.helper.share import to_zip_flat_bagit_response
+from chem_spectra.controller.helper.responses import to_zip_flat_bagit_response
 from chem_spectra.lib.composer.lcms_converter_app import LCMSConverterAppComposer
 from chem_spectra.lib.converter.bagit.lcms_builder import classify_lcms_stems
 
