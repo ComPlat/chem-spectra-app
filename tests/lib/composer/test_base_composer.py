@@ -18,7 +18,7 @@ def test_init_ni_composer_success(jcamp_file_1h):
 def test_base_composer_generate_original_metadata_headers(jcamp_file_1h):
     base_converter = JcampBaseConverter(jcamp_file_1h)
     composer = BaseComposer(core=base_converter)
-    headers = composer._BaseComposer__header_original_metadata()
+    headers = composer._header_original_metadata()
     assert headers == [
       '\n',
       '$$ === CHEMSPECTRA ORIGINAL METADATA ===\n',

@@ -15,12 +15,12 @@ class MoleculeModel:
         self.moltxt = molfile if is_molfile_str else molfile.core
         self.layout = layout
         self.decorate = decorate
-        self.mol = self.__set_mol()
-        self.smi = self.__set_smi()
-        self.mass = self.__set_mass()
-        self.svg = self.__set_svg()
+        self.mol = self._set_mol()
+        self.smi = self._set_smi()
+        self.mass = self._set_mass()
+        self.svg = self._set_svg()
 
-    def __decorate(self, mol):
+    def _decorate(self, mol):
         if self.layout == '1H':
             m_hyd = Chem.AddHs(mol)
             AllChem.Compute2DCoords(m_hyd)
@@ -29,7 +29,7 @@ class MoleculeModel:
         else:
             return mol
 
-    def __set_mol(self):
+    def _set_mol(self):
         if not self.moltxt:
             return False
         tf = store_str_in_tmp(self.moltxt, suffix='.mol')
@@ -41,25 +41,25 @@ class MoleculeModel:
             raise UnreadableMolfile('RDKit could not read the molfile')
 
         if self.decorate:
-            mol = self.__decorate(mol)
+            mol = self._decorate(mol)
         return mol
 
-    def __set_smi(self):
+    def _set_smi(self):
         smi = Chem.MolToSmiles(self.mol, canonical=True)
         return smi
 
-    def __set_mass(self):
+    def _set_mass(self):
         mass = Descriptors.ExactMolWt(self.mol)
         return mass
 
-    def __set_svg(self):
+    def _set_svg(self):
         drawer = Draw.MolDraw2DSVG(300, 150)
         drawer.DrawMolecule(self.mol)
         drawer.FinishDrawing()
         svg = drawer.GetDrawingText().replace('svg:', '')
         return svg
 
-    def __clear_mapnum(self, mol):
+    def _clear_mapnum(self, mol):
         [
             atom.ClearProp('molAtomMapNumber')
             for atom in mol.GetAtoms()
@@ -73,7 +73,7 @@ class MoleculeModel:
         for fg in fgs:
             target = fg.type
             mol = Chem.MolFromSmarts(target)
-            self.__clear_mapnum(mol)
+            self._clear_mapnum(mol)
             sma = Chem.MolToSmarts(mol)
             fg_smas.append(sma)
 

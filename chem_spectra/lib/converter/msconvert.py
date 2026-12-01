@@ -75,7 +75,7 @@ class MSConverterUnavailable(MSConversionFailed):
 
 class MSConverter:
     def __init__(self, file, params=False):
-        self.exact_mz, self.edit_scan, self.thres, param_ext = self.__set_params(params)  # noqa
+        self.exact_mz, self.edit_scan, self.thres, param_ext = self._set_params(params)  # noqa
         self.bound_high = self.exact_mz + MARGIN
         self.bound_low = self.exact_mz - MARGIN
         self.typ = 'MS'
@@ -87,25 +87,25 @@ class MSConverter:
         fn = file.name.split('.')
         self.fname = fn[0]
         self.ext = param_ext or fn[-1].lower()
-        self.target_dir, self.hash_str = self.__mk_dir()
-        # __clean in a finally: it used to be the last statement here, so any
+        self.target_dir, self.hash_str = self._mk_dir()
+        # _clean in a finally: it used to be the last statement here, so any
         # failure above left the uploaded file and its hashed directory on the
         # shared volume for good.
         try:
-            self.__get_mzml(file)
-            self.runs, self.spectra, self.auto_scan = self.__read_mz_ml()
-            self.datatables = self.__set_datatables()
+            self._get_mzml(file)
+            self.runs, self.spectra, self.auto_scan = self._read_mz_ml()
+            self.datatables = self._set_datatables()
         finally:
-            self.__clean()
+            self._clean()
 
-    def __set_params(self, params):
+    def _set_params(self, params):
         exact_mz = params.get('mass', 0) if params else 0
         edit_scan = params.get('scan', 0) if params else 0
         thres = (params and params.get('thres', 5)) or 5
         ext = params.get('ext', '') if params else ''
         return exact_mz, edit_scan, thres, ext
 
-    def __get_mzml(self, file):
+    def _get_mzml(self, file):
         b_content = file.bcore
         if self.ext == 'raw':
             self.tf = store_byte_in_tmp(
@@ -114,8 +114,8 @@ class MSConverter:
                 suffix='.RAW',
                 directory=self.target_dir.absolute().as_posix()
             )
-            self.cmd_msconvert = self.__build_cmd_msconvert()
-            self.__run_cmd()
+            self.cmd_msconvert = self._build_cmd_msconvert()
+            self._run_cmd()
         elif self.ext == 'mzml':
             self.tf = store_byte_in_tmp(
                 b_content,
@@ -132,10 +132,10 @@ class MSConverter:
             )
             exp = pyopenms.MSExperiment()
             pyopenms.MzXMLFile().load(self.tf.name, exp)
-            target_path = self.__get_mzml_path().absolute().as_posix()
+            target_path = self._get_mzml_path().absolute().as_posix()
             pyopenms.MzMLFile().store(target_path, exp)
 
-    def __mk_dir(self):
+    def _mk_dir(self):
         hash_str = f'{datetime.now()}{self.fname}'
         hash_str = str.encode(hash_str)
         hash_str = hashlib.md5(hash_str).hexdigest()
@@ -143,7 +143,7 @@ class MSConverter:
         target_dir.mkdir(parents=True, exist_ok=True)
         return target_dir, hash_str
 
-    def __build_cmd_msconvert(self):
+    def _build_cmd_msconvert(self):
         cmd_msconvert = [
             'docker',
             'exec',
@@ -169,7 +169,7 @@ class MSConverter:
         ]
         return cmd_msconvert
 
-    def __run_cmd(self):
+    def _run_cmd(self):
         """Hand the command to the sidecar, and keep what it says.
 
         The result used to be discarded entirely -- return code, stdout and
@@ -202,19 +202,19 @@ class MSConverter:
                 'the msconvert service could not be reached, or refused the '
                 f"command{': ' + detail if detail else ''}")
 
-    def __get_mzml_path(self):
+    def _get_mzml_path(self):
         fname = ''.join(self.tf.name.split('/')[-1])
         fname = '.'.join(fname.split('.')[:-1])
         fname = f'{fname}.mzML'
         mzml_path = self.target_dir / fname
         return mzml_path
 
-    def __get_ratio(self, spc):
+    def _get_ratio(self, spc):
         ratio, noise_ratio, max_seed = scan_ratios(
             spc, self.bound_low, self.bound_high)
         return ratio, noise_ratio, max_seed
     
-    def __get_best_ratio(self, old_ratio, new_ratio, noise_ratio, current_index, current_backup_idx, curr_backup_ratio, old_y, new_y):
+    def _get_best_ratio(self, old_ratio, new_ratio, noise_ratio, current_index, current_backup_idx, curr_backup_ratio, old_y, new_y):
         best_ratio, best_idx, backup_ratio, backup_idx = old_ratio, current_index, curr_backup_ratio, current_backup_idx
         best_y = old_y
         if (best_ratio < new_ratio) and (noise_ratio <= 50.0):
@@ -233,7 +233,7 @@ class MSConverter:
         return best_ratio, best_idx, backup_ratio, backup_idx, best_y
 
 
-    def __decode(self, runs, decoded_count=1):
+    def _decode(self, runs, decoded_count=1):
         spectra = []
         best_ratio, best_idx, backup_ratio, backup_idx = 0, 0, 0, 0
         best_y = 0
@@ -247,8 +247,8 @@ class MSConverter:
         #         continue
             
 
-        #     ratio, noise_ratio, y = self.__get_ratio(spc)
-        #     best_ratio, best_idx, backup_ratio, backup_idx, best_y = self.__get_best_ratio(
+        #     ratio, noise_ratio, y = self._get_ratio(spc)
+        #     best_ratio, best_idx, backup_ratio, backup_idx, best_y = self._get_best_ratio(
         #         old_ratio=best_ratio,
         #         new_ratio=ratio,
         #         noise_ratio=noise_ratio,
@@ -272,8 +272,8 @@ class MSConverter:
 
                 
 
-                ratio, noise_ratio, y = self.__get_ratio(spc)
-                best_ratio, best_idx, backup_ratio, backup_idx, best_y = self.__get_best_ratio(
+                ratio, noise_ratio, y = self._get_ratio(spc)
+                best_ratio, best_idx, backup_ratio, backup_idx, best_y = self._get_best_ratio(
                     old_ratio=best_ratio,
                     new_ratio=ratio,
                     noise_ratio=noise_ratio,
@@ -296,7 +296,7 @@ class MSConverter:
                 spc = data.peaks('raw')
                 spectra.append(reduce_pts(spc))
 
-                ratio, noise_ratio, y = self.__get_ratio(spc)
+                ratio, noise_ratio, y = self._get_ratio(spc)
                 # if (best_ratio < ratio) and (noise_ratio <= 50.0):
                 #     best_idx = idx
                 #     best_ratio = ratio
@@ -309,7 +309,7 @@ class MSConverter:
                 # if (backup_ratio < ratio):
                 #     backup_idx = idx
                 #     backup_ratio = ratio
-                best_ratio, best_idx, backup_ratio, backup_idx, best_y = self.__get_best_ratio(
+                best_ratio, best_idx, backup_ratio, backup_idx, best_y = self._get_best_ratio(
                     old_ratio=best_ratio,
                     new_ratio=ratio,
                     noise_ratio=noise_ratio,
@@ -324,12 +324,12 @@ class MSConverter:
 
         return spectra, (output_idx + 1)
 
-    def __read_mz_ml(self):
-        mzml_path = self.__get_mzml_path()
+    def _read_mz_ml(self):
+        mzml_path = self._get_mzml_path()
         mzml_file = mzml_path.absolute().as_posix()
 
         # Only the RAW path has a conversion to wait for. mzML and mzXML are
-        # written synchronously by __get_mzml, so a file that will not parse
+        # written synchronously by _get_mzml, so a file that will not parse
         # will not parse in two minutes either; waiting only delays the answer
         # and makes it look like a converter problem.
         wait_for = MZML_WAIT if self.ext == 'raw' else 0.0
@@ -346,7 +346,7 @@ class MSConverter:
                     runs = pymzml.run.Reader(
                         mzml_file, build_index_from_scratch=True,
                         MS_precisions=MSN_PRECISIONS)
-                    spectra, auto_scan = self.__decode(runs, decoded_count)
+                    spectra, auto_scan = self._decode(runs, decoded_count)
                     break
                 except Exception as err:  # noqa
                     decoded_count += 1
@@ -355,11 +355,11 @@ class MSConverter:
                 elapsed += 0.1
                 time.sleep(0.1)
             if elapsed > wait_for:
-                raise self.__no_spectra(mzml_path, unparsable)
+                raise self._no_spectra(mzml_path, unparsable)
 
         return runs, spectra, auto_scan
 
-    def __no_spectra(self, mzml_path, unparsable):
+    def _no_spectra(self, mzml_path, unparsable):
         """Say which of the two failures this is.
 
         They are different problems for whoever has to act on them: a file
@@ -375,7 +375,7 @@ class MSConverter:
             f'no mzML was produced for this upload: {mzml_path.name} never appeared, '
             f'{MZML_WAIT:.0f}s after msconvert reported success')
 
-    def __set_datatables(self):
+    def _set_datatables(self):
         dts = []
         for idx, spc in enumerate(self.spectra):
             # RESOLVE_VSMBNAN2 a valid spectrum must be np.array (N, 2)
@@ -390,10 +390,10 @@ class MSConverter:
             dts.append({'dt': dt, 'pts': pts})
         return dts
 
-    def __clean(self):
+    def _clean(self):
         """Tolerant on purpose: this now runs in a finally.
 
-        `self.tf` is only set for the extensions __get_mzml knows, and the
+        `self.tf` is only set for the extensions _get_mzml knows, and the
         directory may be half-built, so a strict cleanup would replace the real
         exception with its own.
         """

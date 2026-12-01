@@ -83,7 +83,7 @@ class BaseComposer:
         self.refShift = 0
         self.prepare_itg_mpy()
 
-    def __header_pk_common(self, category):
+    def _header_pk_common(self, category):
         return [
             f'##TITLE={self.title}\n',
             '##JCAMP-DX=5.00\n',
@@ -97,7 +97,7 @@ class BaseComposer:
             f"##MINY={self.core.boundary['y']['min']}\n"
         ]
 
-    def __create_sample_description(self):
+    def _create_sample_description(self):
         ref_name = (
             self.core.params['ref_name'] or
             self.core.dic.get('$CSSOLVENTNAME', [''])[0]
@@ -136,7 +136,7 @@ class BaseComposer:
 
         return spl_desc
 
-    def __header_original_metadata(self):
+    def _header_original_metadata(self):
         return [
             '\n',
             TEXT_ORIGINAL_METADATA,
@@ -170,7 +170,7 @@ class BaseComposer:
         return max(endings - 1, 1)
 
     def generate_original_metadata(self):
-        content = self.__header_original_metadata()
+        content = self._header_original_metadata()
         if self.core.dic is None: return content
 
         is_ntuples = 'NTUPLES' in (self.core.dic.get('DATACLASS') or [])
@@ -210,7 +210,7 @@ class BaseComposer:
         return c_spectrum_orig
 
     def gen_headers_peaktable_auto(self):
-        return ['\n', TEXT_PEAK_AUTO] + self.__header_pk_common('AUTO_PEAK')
+        return ['\n', TEXT_PEAK_AUTO] + self._header_pk_common('AUTO_PEAK')
 
     def gen_auto_peaktable(self):
         content = [
@@ -230,8 +230,8 @@ class BaseComposer:
         return content
 
     def gen_headers_peaktable_edit(self):
-        header = self.__header_pk_common('EDIT_PEAK')
-        spl_desc = self.__create_sample_description()
+        header = self._header_pk_common('EDIT_PEAK')
+        spl_desc = self._create_sample_description()
 
         return ['\n', TEXT_PEAK_EDIT] + header + spl_desc
 
@@ -329,7 +329,7 @@ class BaseComposer:
         use_auc_column = integration_uses_auc_column(items, self._uses_auc_column())
         return build_integration_lines(items, self.refArea, self.refShift, use_auc_column)
 
-    def __serialize_multiplicity_stack(self, mpy_stack):
+    def _serialize_multiplicity_stack(self, mpy_stack):
         if not mpy_stack:
             return []
         if isinstance(mpy_stack[0], str):
@@ -409,14 +409,14 @@ class BaseComposer:
             return []
         core_mpy = self.core.params.get('multiplicity') or {}
         if len(self.mpys) > 0:
-            return self.__serialize_multiplicity_stack(self.mpys)
+            return self._serialize_multiplicity_stack(self.mpys)
         elif core_mpy.get('edited'):
             return []
         elif 'stack' in core_mpy:
             core_itg = self.core.params.get('integration') or {}
             if 'originStack' not in core_itg:
                 return self.core.mpy_itg_table
-            return self.__serialize_multiplicity_stack(core_mpy.get('stack') or [])
+            return self._serialize_multiplicity_stack(core_mpy.get('stack') or [])
         else:
             return self.core.mpy_itg_table
 

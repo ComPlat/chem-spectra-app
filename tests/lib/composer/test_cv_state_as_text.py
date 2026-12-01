@@ -37,5 +37,5 @@ def test_the_cv_metadata_reads_a_text_state():
 
 def test_the_display_scale_is_read_from_a_text_state():
     composer = _composer_with_text_state()
-    info = composer._CurveComposer__cv_display_info()
+    info = composer._cv_display_info()
     assert info['cv_display'] == {'yScaleFactor': 2}
