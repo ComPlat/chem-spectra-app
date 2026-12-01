@@ -14,7 +14,6 @@ from chem_spectra.controller.helper.lcms_response import (
 )
 
 from chem_spectra.model.transformer import TransformerModel as TraModel
-from chem_spectra.model.bagit import BagItModel
 from chem_spectra.lib.composer.lcms_converter_app import LCMSConverterAppComposer
 
 
@@ -153,18 +152,31 @@ def _model_of_upload():
     return file, TraModel(file, molfile=molfile, params=params)
 
 
-def _zip_answer(file, result, members):
-    """`result` in a zip: one file, or, for a BagIt archive, each member's
-    output from `members(archive)`, named by the archive's entries."""
-    if isinstance(result, BagItModel):
+def _zip_answer(file, conversion, output, members):
+    """The conversion's outputs in a zip: `output(composer)` for each
+    spectrum, or, for an archive, `members(archive)` named by its entries."""
+    if conversion.archive is not None:
         memory = to_zip_flat_bagit_response(
-            [[member] for member in members(result)],
+            [[member] for member in members(conversion.archive)],
             getattr(file, 'name', None) or 'spectrum',
-            result.archive_entry_stems,
+            conversion.archive.archive_entry_stems,
         )
     else:
-        memory = to_zip_response([result])
+        memory = to_zip_response([output(c) for c in conversion.composers])
     return send_file(memory, download_name='spectrum.zip', as_attachment=True)
+
+
+def _single(conversion, what, route):
+    """The one composer a single-file answer is made from, or the refusal:
+    nothing converted, or several spectra (a processed Bruker upload), which
+    one file cannot hold."""
+    if not conversion.composers and conversion.archive is None:
+        return None, refuse(f'this file could not be {what}')
+    if conversion.archive is not None or len(conversion.composers) > 1:
+        return None, refuse(
+            'this upload holds several spectra, which one file cannot '
+            f'answer; {route} returns them all in a zip')
+    return conversion.composers[0], None
 
 
 @trans_api.route('/zip_jcamp', methods=['POST'])
@@ -172,10 +184,11 @@ def zip_jcamp():
     file, model = _model_of_upload()
     if model is None:
         return refuse('no file was uploaded')
-    tf_jcamp = model.convert2jcamp()
-    if not tf_jcamp:
+    conversion = model.convert()
+    if not conversion:
         return refuse('this file could not be converted to JCAMP-DX')
-    return _zip_answer(file, tf_jcamp, lambda archive: archive.data)
+    return _zip_answer(file, conversion, lambda c: c.tf_jcamp(),
+                       lambda archive: archive.data)
 
 
 @trans_api.route('/zip_image', methods=['POST'])
@@ -183,10 +196,11 @@ def zip_image():
     file, model = _model_of_upload()
     if model is None:
         return refuse('no file was uploaded')
-    tf_img = model.convert2img()
-    if not tf_img:
+    conversion = model.convert()
+    if not conversion:
         return refuse('this file could not be rendered as an image')
-    return _zip_answer(file, tf_img, lambda archive: archive.images)
+    return _zip_answer(file, conversion, lambda c: c.tf_img(),
+                       lambda archive: archive.images)
 
 
 @trans_api.route('/jcamp', methods=['POST'])
@@ -194,7 +208,10 @@ def jcamp():
     _, model = _model_of_upload()
     if model is None:
         return refuse('no file was uploaded')
-    tf_jcamp = model.convert2jcamp()
+    composer, refusal = _single(model.convert(), 'converted to JCAMP-DX', '/zip_jcamp')
+    if refusal is not None:
+        return refusal
+    tf_jcamp = composer.tf_jcamp()
     if not tf_jcamp:
         return refuse('this file could not be converted to JCAMP-DX')
     return send_file(tf_jcamp, download_name='spectrum.jdx', as_attachment=True)
@@ -205,7 +222,10 @@ def image():
     _, model = _model_of_upload()
     if model is None:
         return refuse('no file was uploaded')
-    tf_img = model.convert2img()
+    composer, refusal = _single(model.convert(), 'rendered as an image', '/zip_image')
+    if refusal is not None:
+        return refusal
+    tf_img = composer.tf_img()
     if not tf_img:
         return refuse('this file could not be rendered as an image')
     return send_file(
