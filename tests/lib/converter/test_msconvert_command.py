@@ -9,7 +9,7 @@ app only as "no mzML appeared".
 
 from types import SimpleNamespace
 
-from chem_spectra.lib.converter.ms import MSConverter
+from chem_spectra.lib.converter.msconvert import MSConverter
 
 
 def _command():

@@ -10,7 +10,7 @@ from chem_spectra.controller.helper.refusal import (
 )
 from chem_spectra.controller.helper.share import parse_array_to_dict_xys
 
-from chem_spectra.lib.converter.ms import MSConversionFailed
+from chem_spectra.lib.converter.msconvert import MSConversionFailed
 from chem_spectra.lib.converter.share import UnconvertibleSpectrum
 from chem_spectra.model.inferencer import (
     InferencerModel as InferModel, outline, UNUSABLE_REQUEST, NOT_AVAILABLE,

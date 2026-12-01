@@ -645,7 +645,7 @@ Modify this layer when generated output changes.
 
 ### `msconvert`
 
-Used in: `chem_spectra/lib/converter/ms.py`
+Used in: `chem_spectra/lib/converter/msconvert.py`
 
 `MSConverter` depends on an external msconvert service for RAW mass spectrometry conversion. It reaches it two ways, with the same command:
 

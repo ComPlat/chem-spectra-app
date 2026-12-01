@@ -172,7 +172,7 @@ class BagItBaseConverter:
             base_cv = detected.get(jcamp_path) or JcampBaseConverter(
                 jcamp_path, self.raw_params)
             # BagIt / flat LCMS zips: keep all chromatogram and MS traces in one
-            # LCMSConverterAppComposer (incl. MASS SPECTRUM), not JcampMSConverter/ms.py.
+            # LCMSConverterAppComposer (incl. MASS SPECTRUM), not JcampMSConverter (jcamp/ms.py).
             # Only an archive that is an LC/MS run: a UV/VIS spectrum on its
             # own (the converter ships every table as a BagIt) is a UV/VIS
             # spectrum, as it is when it arrives as a single file.
