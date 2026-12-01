@@ -16,7 +16,7 @@ from chem_spectra.controller.helper.params import parse_float, parse_int
 from chem_spectra.lib.converter.fid.bruker import search_brucker_processed
 from chem_spectra.lib.converter.share import parse_params
 from chem_spectra.lib.shared.calc import to_float
-from chem_spectra.model.transformer import (
+from chem_spectra.model.upload_routing import (
     search_bag_it_file,
     search_processed_file,
 )
