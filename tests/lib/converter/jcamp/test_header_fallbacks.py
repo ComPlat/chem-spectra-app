@@ -48,9 +48,64 @@ def test_an_unreadable_observe_frequency_falls_back_to_sfo1(tmp_path):
 
 
 def test_an_unreadable_xfactor_falls_back_to_the_default(tmp_path):
-    converter = _convert(_edited(tmp_path, 'IR.dx', '##XFACTOR=1', '##XFACTOR=one'))
+    read = _convert(_edited(tmp_path, 'IR.dx', '##XFACTOR=1', '##XFACTOR=2'))
+    unreadable = _convert(_edited(tmp_path, 'IR.dx', '##XFACTOR=1', '##XFACTOR=one'))
 
-    assert converter.factor['x'] == 1.0
+    # The fixture's own XFACTOR is 1, the same as the default; 2 shows the
+    # record is read, so the 1.0 below is the fallback and not a read.
+    assert read.factor['x'] == 2.0
+    assert unreadable.factor['x'] == 1.0
+
+
+# Converters that build their header dict in code (Bruker FID) can hold
+# values that are not strings, or None. Those fall back as a malformed
+# record does.
+
+def test_a_block_count_that_is_not_a_string_counts_as_one():
+    base = JcampBaseConverter(SOURCE + '1H.dx')
+    base.dic['BLOCKS'] = [None]
+
+    assert JcampCurveConverter(base).block_count == 1
+
+
+def test_a_factor_record_that_is_not_a_string_falls_back_to_the_default():
+    base = JcampBaseConverter(SOURCE + 'IR.dx')
+    del base.dic['XFACTOR']
+    base.dic['FACTOR'] = [(2.0, 3.0)]
+
+    assert JcampCurveConverter(base).factor['x'] == 1.0
+
+
+def test_a_bruker_fid_with_no_observe_frequency_still_converts(monkeypatch):
+    """nmrglue's guess_udic can leave out `obs`; the FID converter then stores
+    [None] as the observe frequency, which must read as no frequency."""
+    import nmrglue as ng
+    from werkzeug.datastructures import FileStorage
+
+    from chem_spectra.controller.helper.file_container import FileContainer
+    from chem_spectra.model.transformer import TransformerModel
+
+    guess = ng.bruker.guess_udic
+
+    def without_obs(dic, data, *args, **kwargs):
+        udic = guess(dic, data, *args, **kwargs)
+        udic[0].pop('obs', None)
+        return udic
+
+    monkeypatch.setattr(ng.bruker, 'guess_udic', without_obs)
+    with open(SOURCE + 'bruker/1H.zip', 'rb') as handle:
+        container = FileContainer(FileStorage(handle))
+        _bases, composers, _invalid_molfile = TransformerModel(
+            container, molfile=None, params={'ext': 'zip'},
+        ).zip2cvp()
+
+    # A processed Bruker upload answers a list of curves.
+    if not isinstance(composers, list):
+        composers = [composers]
+    assert composers
+    for composer in composers:
+        assert composer.core.obs_freq is None
+        assert len(composer.core.xs) > 0
 
 
 def test_a_malformed_peak_row_drops_that_table_and_still_converts(tmp_path):

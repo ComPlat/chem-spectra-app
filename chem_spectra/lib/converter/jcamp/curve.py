@@ -347,7 +347,7 @@ class JcampCurveConverter:
         count = 1
         try:
             count = int(self.dic['BLOCKS'][0])
-        except (KeyError, IndexError, ValueError):
+        except (KeyError, IndexError, TypeError, ValueError):
             pass
 
         return count
@@ -898,15 +898,15 @@ class JcampCurveConverter:
         obs_freq = None
         try:
             obs_freq = float(self.target.ldr('.OBSERVEFREQUENCY'))
-        except (TypeError, ValueError):
+        except (AttributeError, TypeError, ValueError):
             try:
                 obs_freq = float(self.dic['.OBSERVEFREQUENCY'][0])
-            except (KeyError, IndexError, ValueError):
+            except (KeyError, IndexError, TypeError, ValueError):
                 pass
         try:
             if obs_freq is None:
                 obs_freq = float(self.dic['$SFO1'][0])
-        except (KeyError, IndexError, ValueError):
+        except (KeyError, IndexError, TypeError, ValueError):
             pass
 
         return obs_freq
@@ -933,7 +933,7 @@ class JcampCurveConverter:
                     'x': to_float(real_factor[0]),
                     'y': to_float(real_factor[1]),
                 }
-            except (KeyError, IndexError, ValueError):
+            except (AttributeError, KeyError, IndexError, TypeError, ValueError):
                 pass
         
         if factor['y'] == 1.0 and not isinstance(self.base.data, dict):
