@@ -23,16 +23,18 @@ from chem_spectra.lib.converter.share import is_jcamp_filename
 from chem_spectra.lib.converter.bagit.lcms_builder import build_lcms_composer
 from chem_spectra.lib.converter.ms import MSConverter
 from chem_spectra.lib.composer.curve import (
-    CurveComposer, flip_overlay_if_inverted,
+    CurveComposer,
 )
 from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.composer.base import BaseComposer     # noqa: F401
 from chem_spectra.lib.converter.nmrium.base import NMRiumDataConverter
 from chem_spectra.lib.converter.jcamp.data_parse import UnparsableJcampData
 import numpy as np
-from matplotlib import ticker
 
-from chem_spectra.lib.shared.figure import drawing, new_figure, save_png
+from chem_spectra.lib.composer.overlay import (
+    Curve, cv_scale_of, cv_state_of, render_overlay, sorption_branch,
+)
+from chem_spectra.lib.shared.figure import drawing
 
 from chem_spectra.model.concern.property import decorate_sim_property
 
@@ -427,7 +429,6 @@ class TransformerModel:
         if not self.multiple_files:
             return False
 
-        fig, ax = new_figure()
         try:
             curve_idx = int(self.params.get('jcamp_idx', 0) or 0)
         except (TypeError, ValueError):
@@ -435,10 +436,7 @@ class TransformerModel:
 
         xlabel, ylabel = '', ''
         xlabel_set, ylabel_set = [], []
-        dic_x_label, dic_y_label = {}, {}
 
-        cv_mode = False
-        cv_abs_max = 0.0
         for idx, file in enumerate(self.multiple_files):
             if (list_file_names is not None) and idx < len(list_file_names):
                 file.name = list_file_names[idx]
@@ -454,21 +452,24 @@ class TransformerModel:
 
         # Before anything is drawn. The converter refuses a 2D file too, but
         # only from inside the loop below, after the members before it have
-        # been converted and drawn. Asking every file first saves that work.
-        # (When images were drawn with pyplot, those half-drawn curves also
-        # outlived the refusal and appeared in the worker's next image.)
+        # been converted. Asking every file first saves that work. (When
+        # images were drawn with pyplot, curves drawn before a refusal also
+        # outlived it and appeared in the worker's next image.)
         for file in self.multiple_files:
             refuse_if_multi_dimensional(
                 header_from_text(file.core[:HEADER_BYTES]),
                 shorten_label(file.name),
             )
 
-        plotted_any = False
-        # one entry per plotted curve: whether its file asks to be drawn the
-        # other way up (##$CSINVERTY or the request's `invert_y`)
-        inverted = []
-        # the x range every curve spans, and whether each reads high -> low
-        x_ranges, x_reversed = [], []
+        extras = {}
+        if extraParams:
+            try:
+                extras = json.loads(extraParams)
+            except Exception:
+                extras = {}
+
+        curves = []
+        cv_mode = False
         active_tcp, active_y_values = None, None
         for idx, file in enumerate(self.multiple_files):
             tf = store_str_in_tmp(file.core)
@@ -487,190 +488,86 @@ class TransformerModel:
                 ms_xs, ms_ys = scan[:, 0], scan[:, 1]
                 if len(ms_ys) and np.max(ms_ys) > 0:
                     ms_ys = 100.0 * ms_ys / np.max(ms_ys)
-                # the next colour of the cycle the curves take theirs from
-                color = ax._get_lines.get_next_color()
-                ax.vlines(ms_xs, 0, ms_ys, colors=color, label=filename)
+                curves.append(Curve(
+                    ms_xs, ms_ys, filename, sticks=True,
+                    x_reversed=mscp._technique().x_reversed,
+                ))
                 if not xlabel:
                     # the MS image's own labels, unless a curve gives some
                     xlabel, ylabel = 'X (m/z)', 'Y (Relative Abundance)'
-                plotted_any = True
-                inverted.append(False)
-                if len(ms_xs):
-                    x_ranges.append((np.min(ms_xs), np.max(ms_xs)))
-                    x_reversed.append(mscp._technique().x_reversed)
+                tf.close()
+                continue
+            try:
+                ccv = JcampCurveConverter(jbcv)
+            except UnparsableJcampData:
+                # one unusable file should not lose the whole overlay; if
+                # every file is unusable nothing is drawn and the request
+                # is refused
+                logger.warning(
+                    'no parsable data in %r; leaving it out of the '
+                    'combined image', filename,
+                )
+                tf.close()
+                continue
+            ccp = CurveComposer(ccv)
+            technique = ccp._technique()
+            xs, ys = ccp.core.xs, ccp.core.ys
+            y_values = ys
+            if technique.cyclic_voltammetry:
+                cv_state = cv_state_of(extras, ccp.core.params)
+                scale = cv_scale_of(cv_state)
+                if scale != 1.0:
+                    y_values = ys * scale
+                cv_mode = True
+            marker = ''
+            if technique.sorption_branches:
+                filename, marker = sorption_branch(xs, filename)
+            curves.append(Curve(
+                xs, y_values, filename, marker=marker,
+                inverted=bool(getattr(ccp.core, 'draw_y_inverted', False)),
+                x_reversed=technique.x_reversed,
+            ))
+
+            if file is active_file:
+                active_tcp, active_y_values = ccp, y_values
+                if technique.cyclic_voltammetry:
+                    ccp._cv_density_scale = scale
+                    # the combine endpoint may send the CV state in
+                    # `extras` alone, and then parse_params left
+                    # list_max_min_peaks empty
+                    if not ccp.core.params.get('list_max_min_peaks'):
+                        spectra_list = cv_state.get('spectraList') or []
+                        if 0 <= curve_idx < len(spectra_list):
+                            ccp.core.params['list_max_min_peaks'] = \
+                                (spectra_list[curve_idx] or {}).get('list')
+
+            core_label_x = ccp.core.label['x']
+            core_label_y = ccp.core.label['y']
+            if technique.cyclic_voltammetry:
+                # every distinct CV label, set once the last file is read
+                if core_label_x not in xlabel_set:
+                    xlabel_set.append(core_label_x)
+                if core_label_y not in ylabel_set:
+                    ylabel_set.append(core_label_y)
+                if (idx == len(self.multiple_files) - 1):
+                    xlabel = ', '.join(xlabel_set)
+                    ylabel = ', '.join(ylabel_set)
+            elif technique.x_axis == 'chemical_shift':
+                xlabel = f"Chemical shift ({core_label_x.lower()})"
+                ylabel = f"Intensity ({core_label_y.lower()})"
             else:
-                try:
-                    ccv = JcampCurveConverter(jbcv)
-                except UnparsableJcampData:
-                    # one unusable file should not lose the whole overlay;
-                    # if every file is unusable nothing is plotted and the
-                    # controller's `if not tf_combine: abort(400)` fires
-                    logger.warning(
-                        'no parsable data in %r; leaving it out of the '
-                        'combined image', filename,
-                    )
-                    tf.close()
-                    continue
-                ccp = CurveComposer(ccv)
-                xs, ys = ccp.core.xs, ccp.core.ys
-                y_values = ys
-                if ccp._technique().cyclic_voltammetry:
-                    cv_state = {}
-                    if extraParams:
-                        try:
-                            extras_dict = json.loads(extraParams)
-                        except Exception:
-                            extras_dict = {}
-                        cv_state = (
-                            extras_dict.get('cyclicvoltaSt')
-                            or extras_dict.get('cyclicvolta')
-                            or extras_dict.get('cyclic_volta')
-                        ) or {}
-                    if not cv_state:
-                        cv_state = (
-                            ccp.core.params.get('cyclicvoltaSt')
-                            or ccp.core.params.get('cyclicvolta')
-                            or ccp.core.params.get('cyclic_volta')
-                        ) or {}
-                    if isinstance(cv_state, str):
-                        try:
-                            cv_state = json.loads(cv_state)
-                        except Exception:
-                            cv_state = {}
-                    cv_display = cv_state.get('cvDisplay') or {}
-                    if isinstance(cv_display, str):
-                        try:
-                            cv_display = json.loads(cv_display)
-                        except Exception:
-                            cv_display = {}
-                    try:
-                        scale = float(cv_display.get('yScaleFactor', 1.0))
-                    except Exception:
-                        scale = 1.0
-                    if scale != 1.0:
-                        y_values = ys * scale
-                    cv_mode = True
-                    try:
-                        cv_abs_max = max(cv_abs_max, float(np.max(np.abs(y_values))))
-                    except Exception:
-                        pass
-                marker = ''
-                if ccp._technique().sorption_branches:
-                    first_x, last_x = xs[0], xs[len(xs)-1]
-                    if first_x <= last_x:
-                        filename = 'ADSORPTION'
-                        marker = '^'
-                    else:
-                        filename = 'DESORPTION'
-                        marker = 'v'
-                ax.plot(xs, y_values, label=filename, marker=marker)
-                plotted_any = True
-                inverted.append(bool(getattr(ccp.core, 'draw_y_inverted', False)))
-                if len(xs):
-                    x_ranges.append((np.min(xs), np.max(xs)))
-                    x_reversed.append(ccp._technique().x_reversed)
-
-                if file is active_file:
-                    active_tcp, active_y_values = ccp, y_values
-                    if ccp._technique().cyclic_voltammetry:
-                        ccp._cv_density_scale = scale
-                        # the combine endpoint may send the CV state in
-                        # `extras` alone, and then parse_params left
-                        # list_max_min_peaks empty
-                        if not ccp.core.params.get('list_max_min_peaks'):
-                            spectra_list = cv_state.get('spectraList') or []
-                            if 0 <= curve_idx < len(spectra_list):
-                                ccp.core.params['list_max_min_peaks'] = \
-                                    (spectra_list[curve_idx] or {}).get('list')
-
-                # PLOT label
-                core_label_x = ccp.core.label['x']
-                core_label_y = ccp.core.label['y']
-                if ccp._technique().cyclic_voltammetry:
-                    if core_label_x not in dic_x_label:
-                        xlabel_set.append(core_label_x)
-                        dic_x_label[core_label_x] = 1
-                    if core_label_y not in dic_y_label:
-                        ylabel_set.append(core_label_y)
-                        dic_y_label[core_label_y] = 1
-                    if (idx == len(self.multiple_files) - 1):
-                        xlabel = ', '.join(xlabel_set)
-                        ylabel = ', '.join(ylabel_set)
-                elif ccp._technique().x_axis == 'chemical_shift':
-                    xlabel = f"Chemical shift ({core_label_x.lower()})"
-                    ylabel = f"Intensity ({core_label_y.lower()})"
-                else:
-                    xlabel = f"X ({core_label_x})"
-                    ylabel = f"Y ({core_label_y})"
-
+                xlabel = f"X ({core_label_x})"
+                ylabel = f"Y ({core_label_y})"
             tf.close()
 
-        # One x range for every curve, read high -> low only when every
-        # curve does. Set explicitly so the overlays drawn next cannot
-        # widen it.
-        if x_ranges:
-            x_min = min(lo for lo, _ in x_ranges)
-            x_max = max(hi for _, hi in x_ranges)
-            if all(x_reversed):
-                ax.set_xlim(x_max, x_min)
-            else:
-                ax.set_xlim(x_min, x_max)
-
-        if active_tcp is not None:
-            # A figure has one y axis and flip_overlay_if_inverted turns it
-            # only when every curve asks. When it stays upright, the active
-            # spectrum is drawn upright too: its markers and labels follow
-            # draw_y_inverted, and would otherwise point into its peaks.
-            core = active_tcp.core
-            was_inverted = getattr(core, 'draw_y_inverted', False)
-            if not all(inverted):
-                core.draw_y_inverted = False
-            try:
-                y_boundary_min, y_boundary_max = active_tcp.plot_overlays(
-                    ax, active_y_values, adjust_xlim=False,
-                )
-                ymin, ymax = ax.get_ylim()
-                ax.set_ylim(min(ymin, y_boundary_min), max(ymax, y_boundary_max))
-            except Exception:
-                logger.exception(
-                    'tf_combine: failed to draw overlays for the active spectrum'
-                )
-            finally:
-                core.draw_y_inverted = was_inverted
-
-        ax.set_xlabel(xlabel, fontsize=18)
-        ax.set_ylabel(ylabel, fontsize=18)
-        if flip_overlay_if_inverted(ax, inverted):
-            logger.info(
-                'overlay mixes inverted and upright spectra; drawing it '
-                'upright',
-            )
-        if cv_mode:
-            ymin, ymax = ax.get_ylim()
-            cv_abs_max = max(abs(ymin), abs(ymax))
-            
-        if cv_mode and cv_abs_max > 0:
-            exp = int(np.floor(np.log10(cv_abs_max))) if cv_abs_max > 0 else 0
-            base = (10.0 ** exp) if exp != 0 else 1.0
-            ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _:
-                f"{(y / base):.3g}"
-            ))
-            ax.yaxis.get_offset_text().set_visible(False)
-            if exp != 0:
-                ax.text(
-                    0.0, 1,
-                    rf"$\times 10^{{{int(exp)}}}$",
-                    transform=ax.transAxes,
-                    ha='left', va='bottom',
-                    fontsize=14,
-                    clip_on=False
-                )
-        if not plotted_any:
+        if not curves:
             # every file was unusable; an empty image would look like a
-            # successful overlay of nothing. Returning False lets the
-            # controller's `if not tf_combine: abort(400)` reject it.
+            # successful overlay of nothing. False refuses the request.
             logger.warning('no usable spectra to combine; rejecting the request')
             return False
-        ax.grid(False)
-        ax.legend()
-        return save_png(fig)
+        # The CV exponent comes from the drawn y limits, overlays included.
+        return render_overlay(
+            curves, xlabel, ylabel,
+            active=active_tcp, active_y_values=active_y_values,
+            fit_x=True, cv=cv_mode, cv_abs_max=None, grid=False,
+        )

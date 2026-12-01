@@ -1,8 +1,6 @@
 import os
 import base64
-import json
 import logging
-import math
 
 from chem_spectra.lib.converter.jcamp.base import (
     JcampBaseConverter, header_records, read_header,
@@ -15,15 +13,17 @@ from chem_spectra.lib.converter.jcamp.data_parse import UnparsableJcampData
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
 from chem_spectra.lib.converter.jcamp.ms import JcampMSConverter
 from chem_spectra.lib.composer.curve import (
-    CurveComposer, flip_overlay_if_inverted,
+    CurveComposer,
 )
 from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.composer.lcms_converter_app import LCMSConverterAppComposer
 from chem_spectra.lib.converter.bagit.lcms_builder import append_lcms_group
 import numpy as np
-from matplotlib import ticker
 
-from chem_spectra.lib.shared.figure import drawing, new_figure, save_png
+from chem_spectra.lib.composer.overlay import (
+    Curve, cv_scale_of, cv_state_of, render_overlay, sorption_branch,
+)
+from chem_spectra.lib.shared.figure import drawing
 
 logger = logging.getLogger(__name__)
 
@@ -273,7 +273,7 @@ class BagItBaseConverter:
         return 'bagit'
 
     @drawing()
-    def __combine_images(self, list_composer):  # noqa: C901
+    def __combine_images(self, list_composer):
         non_lcms_techniques = [
             c for c in list_composer
             if not isinstance(c, LCMSConverterAppComposer)
@@ -283,46 +283,28 @@ class BagItBaseConverter:
             return None
         list_composer = non_lcms_techniques
 
-        fig, ax = new_figure()
-
-        cv_mode = False
-        cv_abs_max = 0.0
         # `jcamp_idx` counts the spectra drawn here, LC/MS and MS members
         # already left out
         try:
             active_idx = int(self.params.get('jcamp_idx', 0) or 0)
         except (TypeError, ValueError):
             active_idx = 0
+
+        curves = []
+        cv_mode = False
+        cv_abs_max = 0.0
+        xlabel, ylabel = '', ''
         active_composer, active_y_values = None, None
         for idx, composer in enumerate(list_composer):
+            technique = composer._technique()
             # `list_file_names` used to be a parameter here and was never
             # passed, so every BagIt legend read 0, 1, 2 ...
             filename = shorten_label(getattr(composer, 'source_filename', None)) \
                 or str(idx)
-            
             xs, ys = composer.core.xs, composer.core.ys
             y_values = ys
-            if composer._technique().cyclic_voltammetry:
-                cv_state = (
-                    composer.core.params.get('cyclicvoltaSt')
-                    or composer.core.params.get('cyclicvolta')
-                    or composer.core.params.get('cyclic_volta')
-                ) or {}
-                if isinstance(cv_state, str):
-                    try:
-                        cv_state = json.loads(cv_state)
-                    except Exception:
-                        cv_state = {}
-                cv_display = cv_state.get('cvDisplay') or {}
-                if isinstance(cv_display, str):
-                    try:
-                        cv_display = json.loads(cv_display)
-                    except Exception:
-                        cv_display = {}
-                try:
-                    scale = float(cv_display.get('yScaleFactor', 1.0))
-                except Exception:
-                    scale = 1.0
+            if technique.cyclic_voltammetry:
+                scale = cv_scale_of(cv_state_of(composer.core.params))
                 if scale != 1.0:
                     y_values = ys * scale
                 cv_mode = True
@@ -331,83 +313,35 @@ class BagItBaseConverter:
                 except Exception:
                     pass
             marker = ''
-            if composer._technique().sorption_branches:
-                first_x, last_x = xs[0], xs[len(xs)-1]
-                if first_x <= last_x:
-                    filename = 'ADSORPTION'
-                    marker = '^'
-                else:
-                    filename = 'DESORPTION'
-                    marker = 'v'
-
-            ax.plot(xs, y_values, label=filename, marker=marker)
+            if technique.sorption_branches:
+                filename, marker = sorption_branch(xs, filename)
+            curves.append(Curve(
+                xs, y_values, filename, marker=marker,
+                inverted=bool(getattr(composer.core, 'draw_y_inverted', False)),
+            ))
             if idx == active_idx:
                 active_composer, active_y_values = composer, y_values
-                if composer._technique().cyclic_voltammetry:
+                if technique.cyclic_voltammetry:
                     composer._cv_density_scale = scale
-            # PLOT label
-            if composer._technique().x_axis == 'xrd':
-                waveLength = composer.core.params['waveLength']
-                label = f"X ({composer.core.label['x']}), WL={waveLength['value']} {waveLength['unit']}"    # noqa: E501
-                ax.set_xlabel((label), fontsize=18)
-            elif (composer._technique().cyclic_voltammetry):
-                ax.set_xlabel(f"{composer.core.label['x']}", fontsize=18)
+
+            # the last member's labels are the image's
+            label_x, label_y = composer.core.label['x'], composer.core.label['y']
+            if technique.x_axis == 'xrd':
+                wave_length = composer.core.params['waveLength']
+                xlabel = f"X ({label_x}), WL={wave_length['value']} {wave_length['unit']}"
+            elif technique.cyclic_voltammetry:
+                xlabel = f"{label_x}"
             else:
-                ax.set_xlabel(f"X ({composer.core.label['x']})", fontsize=18)
-
-            if (composer._technique().cyclic_voltammetry):
-                ax.set_ylabel(f"{composer.core.label['y']}", fontsize=18)
+                xlabel = f"X ({label_x})"
+            if technique.cyclic_voltammetry:
+                ylabel = f"{label_y}"
             else:
-                ax.set_ylabel(f"Y ({composer.core.label['y']})", fontsize=18)
+                ylabel = f"Y ({label_y})"
 
-        inverted = [
-            bool(getattr(c.core, 'draw_y_inverted', False))
-            for c in list_composer
-        ]
-        if active_composer is not None:
-            # drawn upright unless the whole overlay is flipped below; see
-            # TransformerModel.tf_combine. Restored after: the composer is
-            # kept in self._composers.
-            core = active_composer.core
-            was_inverted = getattr(core, 'draw_y_inverted', False)
-            if not all(inverted):
-                core.draw_y_inverted = False
-            try:
-                y_boundary_min, y_boundary_max = active_composer.plot_overlays(
-                    ax, active_y_values, adjust_xlim=False,
-                )
-                ymin, ymax = ax.get_ylim()
-                ax.set_ylim(min(ymin, y_boundary_min), max(ymax, y_boundary_max))
-            except Exception:
-                logger.exception(
-                    'combine_images: failed to draw overlays for the active '
-                    'spectrum'
-                )
-            finally:
-                core.draw_y_inverted = was_inverted
-
-        if flip_overlay_if_inverted(ax, inverted):
-            logger.info(
-                'archive overlay mixes inverted and upright spectra; drawing '
-                'it upright',
-            )
-
-        if cv_mode and cv_abs_max > 0:
-            exp = int(math.floor(math.log10(cv_abs_max))) if cv_abs_max > 0 else 0
-            base = (10.0 ** exp) if exp != 0 else 1.0
-            ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _:
-                f"{(y / base):.3g}"
-            ))
-            ax.yaxis.get_offset_text().set_visible(False)
-            if exp != 0:
-                ax.text(
-                    0.0, 1,
-                    rf"$\times 10^{{{int(exp)}}}$",
-                    transform=ax.transAxes,
-                    ha='left', va='bottom',
-                    fontsize=14,
-                    clip_on=False
-                )
-
-        ax.legend()
-        return save_png(fig)
+        # The x axis is fitted by matplotlib here, and the CV exponent comes
+        # from the data, not from the drawn limits as in /combine_images.
+        return render_overlay(
+            curves, xlabel, ylabel,
+            active=active_composer, active_y_values=active_y_values,
+            fit_x=False, cv=cv_mode, cv_abs_max=cv_abs_max,
+        )
