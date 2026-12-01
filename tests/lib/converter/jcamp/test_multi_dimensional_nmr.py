@@ -169,7 +169,7 @@ def test_an_archive_is_refused_before_any_member_is_converted(tmp_path,
     the refusal comes before the first conversion, not after it.
     """
     import shutil
-    import chem_spectra.lib.converter.bagit.base as bagit_base
+    import chem_spectra.model.bagit as bagit_base
 
     data = tmp_path / 'bag' / 'data'
     data.mkdir(parents=True)
@@ -185,7 +185,7 @@ def test_an_archive_is_refused_before_any_member_is_converted(tmp_path,
 
     monkeypatch.setattr(bagit_base, 'CurveComposer', spy)
     with pytest.raises(UnconvertibleSpectrum, match='2D'):
-        bagit_base.BagItBaseConverter(str(tmp_path / 'bag'))
+        bagit_base.BagItModel(str(tmp_path / 'bag'))
     assert composed == []
 
 

@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 from chem_spectra.lib.composer.curve import CurveComposer
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
 
@@ -35,6 +35,6 @@ def test_the_archive_overlay_label(tmp_path, saved_figures):
     data.mkdir()
     for name in ('a.jdx', 'b.jdx'):
         shutil.copy(XRD, data / name)
-    BagItBaseConverter(str(tmp_path), {'waveLength': json.dumps(ANGSTROM)})
+    BagItModel(str(tmp_path), {'waveLength': json.dumps(ANGSTROM)})
     assert saved_figures, 'no image was saved'
     assert saved_figures[-1].axes[0].get_xlabel().endswith('WL=1.5406 Å')

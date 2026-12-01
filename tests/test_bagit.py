@@ -1,7 +1,7 @@
 import tempfile
 import zipfile
 
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 
 target_dir = './tests/fixtures/'
 source_dir = 'source/bagit/cv'
@@ -12,6 +12,6 @@ def test_bagit_converter():
         with zipfile.ZipFile(target, 'r') as z:
             z.extractall(td)
           
-        bgcv = BagItBaseConverter(td)
+        bgcv = BagItModel(td)
     assert len(bgcv.data) == 3
     assert len(bgcv.images) == 3

@@ -12,7 +12,7 @@ from chem_spectra.controller.helper.refusal import refuse, uploaded_file
 from chem_spectra.controller.helper.lcms import normalize_lcms_filename
 from chem_spectra.model.transformer import TransformerModel as TraModel
 from chem_spectra.model.molecule import MoleculeModel
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 
 
 file_api = Blueprint('file_api', __name__)
@@ -43,7 +43,7 @@ def chemspectra_file_convert():
         )
     tf_jcamp, tf_img, _ = TraModel.jcamp_img_of(composers)
     if not tf_jcamp:
-        if isinstance(tf_img, BagItBaseConverter):
+        if isinstance(tf_img, BagItModel):
             list_jcamps = tf_img.get_base64_data()
             return jsonify(
                 status=True,

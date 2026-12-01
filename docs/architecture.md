@@ -246,7 +246,7 @@ The main branches are:
 | `raw`, `mzml`, `mzxml` | `MSConverter` -> `MSComposer` |
 | `cdf` | `CdfBaseConverter` -> `CdfMSConverter` -> `MSComposer` |
 | `zip` with Bruker `fid` | `FidBaseConverter` or `FidHasBruckerProcessed` -> `JcampCurveConverter` -> `CurveComposer` |
-| `zip` with `bagit.txt` | `BagItBaseConverter` |
+| `zip` with `bagit.txt` | `BagItModel` |
 | JCAMP-like input | `JcampBaseConverter` -> `JcampMSConverter`/`MSComposer` or `JcampCurveConverter`/`CurveComposer` |
 
 The ZIP path is more complex:
@@ -273,7 +273,7 @@ When modifying `TransformerModel`, be careful with return shapes. Some callers e
 - `(converter, composer, invalid_molfile)`
 - `(composer, invalid_molfile)`
 - `False` values on failure
-- `BagItBaseConverter` as both converter-like and composer-like object
+- `BagItModel` as both converter-like and composer-like object
 - sequences of composers for processed Bruker ZIP data
 
 The code currently assumes `self.params['ext']` exists in `to_composer()` and `to_converter()`. Some helpers can return `params=False` when no form parameters are present. If extending call paths, validate how `params` is constructed before invoking these methods.

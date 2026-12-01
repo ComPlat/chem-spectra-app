@@ -61,7 +61,7 @@ Fast debug checklist:
 - Is `params['ext']` present and correct?
 - Is `file.bcore` populated?
 - Did the converter parse into the expected spectrum type?
-- Is the returned composer a single object, a sequence, or `BagItBaseConverter`?
+- Is the returned composer a single object, a sequence, or `BagItModel`?
 
 ### File API Convert, Save, Refresh, and Molfile
 
@@ -281,7 +281,7 @@ Bruker with processed data:
 
 BagIt:
 
-- `BagItBaseConverter`
+- `BagItModel`
 - generated JCAMP files
 - generated images
 - generated CSV files

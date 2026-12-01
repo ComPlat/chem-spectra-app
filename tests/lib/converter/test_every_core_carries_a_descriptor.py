@@ -86,7 +86,6 @@ NOT_CORES = {
     'JcampBaseConverter': 'wrapped by JcampCurveConverter or JcampMSConverter',
     'FidBaseConverter': 'wrapped by JcampCurveConverter, which reads its descriptor',
     'CdfBaseConverter': 'wrapped by CdfMSConverter',
-    'BagItBaseConverter': 'an archive of cores, not a core',
     'MSScanConverter': 'the shared base of JcampMSConverter and CdfMSConverter; never built itself',
 }
 

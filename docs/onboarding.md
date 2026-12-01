@@ -208,7 +208,7 @@ Converters read source data:
 - `MSConverter` reads RAW, mzML, and mzXML workflows.
 - `CdfBaseConverter` and `CdfMSConverter` handle CDF mass spectra.
 - `FidBaseConverter` and `FidHasBruckerProcessed` handle Bruker FID data.
-- `BagItBaseConverter` handles BagIt archives.
+- `BagItModel` handles BagIt archives.
 - `NMRiumDataConverter` handles supported NMRium JSON data.
 
 Composers generate output:
