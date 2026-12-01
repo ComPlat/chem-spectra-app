@@ -193,7 +193,7 @@ class BagItModel:
             # the last member's labels are the image's
             label_x, label_y = composer.core.label['x'], composer.core.label['y']
             if technique.x_axis == 'xrd':
-                wave_length = composer.core.params['waveLength']
+                wave_length = composer.core.params.wave_length
                 xlabel = f"X ({label_x}), WL={wave_length['value']} {wave_length['unit']}"
             elif technique.cyclic_voltammetry:
                 xlabel = f"{label_x}"

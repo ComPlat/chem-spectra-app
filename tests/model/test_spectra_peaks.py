@@ -1,4 +1,5 @@
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
+from chem_spectra.lib.converter.share import Params
 from tests.model.spectra_meta import (
     generated_core, generated_peaks_meta, target_peaks_meta,
 )
@@ -362,7 +363,7 @@ def test_an_unlabelled_acetone_spectrum_is_referenced_at_29_84():
     import numpy as np
     converter = JcampCurveConverter.__new__(JcampCurveConverter)
     converter.ncl = '13C'
-    converter.params = {'ref_name': None}
+    converter.params = Params({'ref_name': None})
     converter.dic = {}
     converter.peaks_point_down = False
     converter.technique = SimpleNamespace(negative_peaks=False)

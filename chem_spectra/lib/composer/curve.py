@@ -313,8 +313,8 @@ class CurveComposer(BaseComposer):
         content = ['##$CSCYCLICVOLTAMMETRYDATA=\n']
         if self._technique().cyclic_voltammetry:
             listMaxMinPeaks = self.core.max_min_peaks_table
-            if self.core.params['list_max_min_peaks'] is not None:
-                listMaxMinPeaks = self.core.params['list_max_min_peaks']
+            if self.core.params.list_max_min_peaks is not None:
+                listMaxMinPeaks = self.core.params.list_max_min_peaks
 
             x_max = np.max(self.core.xs)
             arr_max_x_indices = np.where(self.core.xs == x_max)
@@ -511,7 +511,7 @@ class CurveComposer(BaseComposer):
         `calc_mpy_center` divides by the peak count.
         """
         refShift = self.refShift
-        integration = self.core.params['integration']
+        integration = self.core.params.integration
         from_file = (not integration.get('edited')
                      and 'originStack' not in integration)
         if len(self.all_itgs) == 0 and len(self.core.itg_table) > 0 and from_file:
@@ -613,7 +613,7 @@ class CurveComposer(BaseComposer):
         if self._technique().cyclic_voltammetry:
             display_scale = getattr(self, '_cv_density_scale', 1.0)
             x_peaks, y_peaks = [], []
-            for peak in self.core.params['list_max_min_peaks'] or []:
+            for peak in self.core.params.list_max_min_peaks or []:
                 x_max_peak, y_max_peak = self._get_xy_of_peak(peak.get('max'))
                 x_min_peak, y_min_peak = self._get_xy_of_peak(peak.get('min'))
                 if x_max_peak == '' and x_min_peak == '':
@@ -732,7 +732,7 @@ class CurveComposer(BaseComposer):
 
     def _label_axes(self, ax):
         if self._technique().x_axis == 'xrd':
-            wave_length = self.core.params['waveLength']
+            wave_length = self.core.params.wave_length
             label = f"X ({self.core.label['x']}), WL={wave_length['value']} {wave_length['unit']}"
             ax.set_xlabel(label, fontsize=18)
         else:
@@ -1028,8 +1028,8 @@ class CurveComposer(BaseComposer):
         tf_csv.seek(0)
 
         listMaxMinPeaks = self.core.max_min_peaks_table
-        if self.core.params['list_max_min_peaks'] is not None:
-            listMaxMinPeaks = self.core.params['list_max_min_peaks']
+        if self.core.params.list_max_min_peaks is not None:
+            listMaxMinPeaks = self.core.params.list_max_min_peaks
 
         with open(tf_csv.name, 'w', newline='', encoding='utf-8') as csvfile:
             fieldnames = ['Anodic E(V)', 'Anodic I(A)', 'Cathodic E(V)', 'Cathodic I(A)', 'I lambda0(A)', 'I ratio', 'E1/2(V)', 'Delta Ep(mV)']
