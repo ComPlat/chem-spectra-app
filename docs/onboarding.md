@@ -152,7 +152,7 @@ For prediction requests, the flow is similar but `InferencerModel` is involved:
 
 `TransformerModel` is the main gateway for file transformation.
 
-Before changing conversion behavior, read `chem_spectra/model/transformer.py`. The most important method is `to_composer()`.
+Before changing conversion behavior, read `chem_spectra/model/transformer.py`. The most important method is `convert()`, which returns a `Conversion`: one shape for every kind of upload.
 
 What a developer should know:
 
