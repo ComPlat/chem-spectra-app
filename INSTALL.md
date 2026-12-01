@@ -137,3 +137,34 @@ logger.warning('message')
 
 `chem_spectra.*` module loggers propagate to the one file handler the app
 factory installs.
+
+## 8. Corpus check (optional)
+
+`chem-spectra-test-files` is a separate, private repository of real
+instrument exports: file shapes the fixtures in `tests/fixtures/` do not
+have. `tests/corpus/` sends every file in it through `/zip_jcamp_n_img` and
+fails on any 500, or on a refusal without a reason. It is a check beside the
+fixtures, not their source; without the corpus those tests skip.
+
+Locally, with read access to the repository:
+
+```sh
+git clone --depth 1 git@github.com:ComPlat/chem-spectra-test-files.git ../chem-spectra-test-files
+just msconvert       # the corpus has RAW files
+CHEMSPECTRA_TEST_FILES=../chem-spectra-test-files uv run python -m pytest tests/corpus
+```
+
+In CI, `.github/workflows/corpus.yml` runs it weekly and on demand
+(Actions -> Corpus check -> Run workflow). It needs the repository secret
+`TEST_FILES_TOKEN`:
+
+1. Create a fine-grained personal access token: resource owner `ComPlat`,
+   repository access *Only select repositories* -> `chem-spectra-test-files`,
+   repository permissions *Contents: Read-only*, and nothing else. Give it an
+   expiry and a name that says what it is for.
+2. In this repository: Settings -> Secrets and variables -> Actions -> New
+   repository secret, named `TEST_FILES_TOKEN`, with the token as its value.
+3. Run the workflow once by hand to see it pass.
+
+Without the secret the corpus job is skipped, not failed. Renew the token
+before it expires; an expired one fails the checkout step.
