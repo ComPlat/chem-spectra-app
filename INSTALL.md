@@ -123,6 +123,18 @@ just cov         # coverage report
 
 The RAW conversion test needs `just msconvert` running.
 
+Two harnesses compare what the app produces before and after a change:
+
+```sh
+python -m tests.tools.snapshot_baseline --check    # what each fixture reads and composes; also a test
+python -m tests.tools.render_baseline record before.json   # on the commit before
+python -m tests.tools.render_baseline check  before.json   # on the commit after
+```
+
+The render harness hashes every PNG and JCAMP the endpoints answer
+(`--corpus DIR` adds files of your own). PNG bytes depend on fonts and
+freetype, so compare records made on the same machine only.
+
 ## 7. Logging
 
 Logs go to `instance/logging.log`, or to `LOGS_FILE` when set. Log through the

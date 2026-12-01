@@ -209,7 +209,10 @@ Its public methods are used by controllers to request different output shapes:
   spectrum `jcamp_idx` names (default `0`, counted in the order the files
   were sent) is drawn with its annotations too: peaks, integrals,
   multiplets, CV pairs and its info box. Combined images are rendered at
-  200 dpi, like single ones.
+  200 dpi, like single ones. It draws through `composer/overlay.py`, as a
+  BagIt archive's combined image does; the two differ only where the
+  renderer's arguments say (x fitted to every curve or by matplotlib, and
+  where the CV exponent is read from).
 
 #### Role
 
@@ -821,10 +824,9 @@ When modifying related code, consider:
 
 The app is meant to be a stateless endpoint that several ELNs may share. A request carries everything it needs, files and form parameters, the data-type mapping included. Nothing is kept for the next request: no session, no signed cookie, and therefore no `SECRET_KEY`.
 
-Two things still outlive a request, and both are deliberate:
+One thing still outlives a request, deliberately: the per-request msconvert working directory on the shared volume, which `MSConverter` removes in a `finally`.
 
-- pyplot's global figure, closed by `teardown_request`. Its `rcParams` persist.
-- the per-request msconvert working directory on the shared volume, which `MSConverter` removes in a `finally`.
+Images carry no state between requests. Each is drawn on a matplotlib `Figure` of its own, in a style applied only while it is drawn (`lib/shared/figure.py`); nothing in the app uses pyplot's process-global figure or sets `rcParams`.
 
 The app does no access control of its own. The old IP allow-list was never enforced and has been removed. Restricting who may call it belongs at the proxy, or in per-ELN API keys if a shared deployment needs them.
 
