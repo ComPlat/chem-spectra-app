@@ -434,7 +434,7 @@ class TransformerModel:
                 filename, marker = sorption_branch(xs, filename)
             curves.append(Curve(
                 xs, y_values, filename, marker=marker,
-                inverted=bool(getattr(ccp.core, 'draw_y_inverted', False)),
+                inverted=bool(ccp.core.draw_y_inverted),
                 x_reversed=technique.x_reversed,
             ))
 

@@ -88,6 +88,7 @@ def test_gates_treat_a_core_without_non_nmr_as_non_nmr():
     (tests/lib/converter/test_every_core_carries_a_descriptor.py).
     """
     class CoreWithoutNonNmr:
+        technique = None
         params = {'integration': {'refArea': 1, 'refFactor': 1, 'shift': 0,
                                   'stack': [dict(ITG)]},
                   'multiplicity': {'stack': [dict(MPY)]}}

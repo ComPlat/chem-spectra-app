@@ -42,6 +42,15 @@ def flip_overlay_if_inverted(ax, inverted):
 
 
 class CurveComposer(BaseComposer):
+    """The JCAMP and image writer for a 1D curve.
+
+    Its core is a `JcampCurveConverter`, or an `NMRiumDataConverter` for
+    `tf_jcamp` only. Every core declares what this class reads
+    unconditionally -- `technique`, `params`, `transmittance_recorded`,
+    `draw_y_inverted`, `peaks_point_down` -- so nothing here guesses a
+    default for a missing attribute.
+    """
+
     def __init__(self, core):
         super().__init__(core)
         self.title = core.fname
@@ -55,7 +64,7 @@ class CurveComposer(BaseComposer):
         if not self._technique().cyclic_voltammetry:
             return None
 
-        params = self.core.params if hasattr(self.core, 'params') else {}
+        params = self.core.params
 
         cv_state = (
             params.get('cyclicvoltaSt')
@@ -190,9 +199,9 @@ class CurveComposer(BaseComposer):
         lines = []
         # transmittance_recorded alone: a conversion on this request sets
         # both, so the second was never the one that answered.
-        if getattr(self.core, 'transmittance_recorded', False):
+        if self.core.transmittance_recorded:
             lines.append('##$CSTRANSMITTANCE=true\n')
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             lines.append('##$CSINVERTY=true\n')
         return lines
 
@@ -292,11 +301,9 @@ class CurveComposer(BaseComposer):
         if len(x_values) > 2:
             spectrum_direction = 'NEGATIVE' if x_values[0] > x_values[1] else 'POSITIVE'
 
-        cv_params = {}
-        if hasattr(self.core, 'params'):
-            cv_params = self.core.params.get('cyclicvolta', {}) or {}
-            if isinstance(cv_params, str):
-                cv_params = json.loads(cv_params)
+        cv_params = self.core.params.get('cyclicvolta', {}) or {}
+        if isinstance(cv_params, str):
+            cv_params = json.loads(cv_params)
 
         area_value = cv_params.get('areaValue', '')
         area_unit = cv_params.get('areaUnit', '')
@@ -430,10 +437,7 @@ class CurveComposer(BaseComposer):
         absorbance got a dip's 1.1 and clipped its labels, and a UV/VIS trace
         converted to %T got the reverse.
         """
-        points_down = getattr(self.core, 'peaks_point_down', None)
-        if points_down is None:
-            points_down = self._technique().peaks_inverted
-        return 1.1 if points_down else 1.5
+        return 1.1 if self.core.peaks_point_down else 1.5
 
     def _fakto(self):
         """Which way the peak marker points, on screen.
@@ -447,10 +451,8 @@ class CurveComposer(BaseComposer):
         a Path in points, which the flip does not touch. It kept pointing
         the way it had, straight into the body of the peak.
         """
-        points_down = getattr(self.core, 'peaks_point_down', None)
-        if points_down is None:
-            points_down = 'INFRARED' == self.core.typ
-        if getattr(self.core, 'draw_y_inverted', False):
+        points_down = self.core.peaks_point_down
+        if self.core.draw_y_inverted:
             points_down = not points_down
         return -1 if points_down else 1
 
@@ -472,7 +474,7 @@ class CurveComposer(BaseComposer):
         y axis, not the x -- so `va` stays `top` and the label keeps its side
         of its own centre line. This is the defect the integral label had.
         """
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             return {'ha': 'left', 'va': 'top'}
         return {'ha': 'right', 'va': 'top'}
 
@@ -485,7 +487,7 @@ class CurveComposer(BaseComposer):
         upright preview, which is the common case and nothing to do with
         inversion.
         """
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             return {'ha': 'left'}
         return {'ha': 'right'}
 
@@ -498,7 +500,7 @@ class CurveComposer(BaseComposer):
         Unflipped, that nudge pulled every label back over the peak it
         names.
         """
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             return (0, -points)
         return (0, points)
 
@@ -746,7 +748,7 @@ class CurveComposer(BaseComposer):
         # Standard practice where the convention is regional or the signal is
         # a dip: DSC exo-up against exo-down, cyclic voltammetry's IUPAC
         # against Texas sign, indirect photometric HPLC.
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             ax.set_ylim(y_boundary_max, y_boundary_min)
         else:
             ax.set_ylim(y_boundary_min, y_boundary_max)

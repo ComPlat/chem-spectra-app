@@ -1,4 +1,5 @@
 from chem_spectra.lib.converter.jcamp.techniques import technique_for
+from chem_spectra.lib.converter.share import Params
 from chem_spectra.lib.shared.ms_scan import scan_ratios
 import zlib
 import hashlib
@@ -83,6 +84,9 @@ class MSConverter:
         # stated literally above, so the descriptor is known here.
         self.technique = technique_for(self.typ)
         self.dic = {}
+        # No integrations or multiplets for MS: the composer reads them from
+        # params, so it gets an empty one rather than the request's.
+        self.params = Params({})
         # - - - - - - - - - - -
         fn = file.name.split('.')
         self.fname = fn[0]

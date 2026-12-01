@@ -280,14 +280,9 @@ class BaseComposer:
         from chem_spectra.lib.converter.jcamp.techniques import (
             UNKNOWN_TECHNIQUE,
         )
-        technique = getattr(self.core, 'technique', None)
-        if technique is not None:
-            return technique
-        return UNKNOWN_TECHNIQUE
+        return self.core.technique or UNKNOWN_TECHNIQUE
 
     def prepare_itg_mpy(self):
-        if not hasattr(self.core, 'params'):
-            return
         core_itg = self.core.params.get('integration')
         core_mpy = self.core.params.get('multiplicity') or {}
         if not core_itg:
@@ -387,7 +382,7 @@ class BaseComposer:
         return build_integration_groups_lines(self.itgs)
 
     def gen_csit_factor_info(self):
-        if len(self.itgs) == 0 or not hasattr(self.core, 'params'):
+        if len(self.itgs) == 0:
             return []
         core_itg = self.core.params.get('integration') or {}
         if not core_itg.get('edited'):
@@ -396,7 +391,7 @@ class BaseComposer:
         return [f'{ref_factor}\n']
 
     def gen_csit_area_info(self):
-        if len(self.itgs) == 0 or not hasattr(self.core, 'params'):
+        if len(self.itgs) == 0:
             return []
         core_itg = self.core.params.get('integration') or {}
         if not core_itg.get('edited'):
