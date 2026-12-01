@@ -6,7 +6,7 @@ from flask import (
 from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.controller.helper.params import extract_params
 from chem_spectra.controller.helper.responses import (
-    to_zip_flat_bagit_response, to_zip_response,
+    processed_entry_names, to_zip_flat_bagit_response, to_zip_response,
 )
 from chem_spectra.controller.helper.refusal import refuse, uploaded_file
 from chem_spectra.controller.helper.lcms_response import (
@@ -79,13 +79,18 @@ def zip_jcamp_n_img():
     elif conversion.sequence:
         dst_list = []
         spc_type = ''
-        for composer in conversion.composers:
+        names = []
+        stems = processed_entry_names(file.name, len(conversion.composers))
+        for composer, stem in zip(conversion.composers, stems, strict=True):
             spc_type = composer.core.ncl if composer.core.typ == 'NMR' else composer.core.typ
             tf_jcamp, tf_img = composer.tf_jcamp(), composer.tf_img()
             tf_arr = [tf_jcamp, tf_img]
             dst_list.extend(tf_arr)
-                
-        memory = to_zip_response(dst_list)
+            names.extend([stem, stem])
+
+        # Named for the ELN, which names each processing's attachment after
+        # its entry: a temporary file's name reached the user.
+        memory = to_zip_response(dst_list, names=names)
         rsp = make_response(
             send_file(
                 memory,
@@ -160,6 +165,12 @@ def _zip_answer(file, conversion, output, members):
             [[member] for member in members(conversion.archive)],
             getattr(file, 'name', None) or 'spectrum',
             conversion.archive.archive_entry_stems,
+        )
+    elif conversion.sequence:
+        memory = to_zip_response(
+            [output(c) for c in conversion.composers],
+            names=processed_entry_names(
+                getattr(file, 'name', None), len(conversion.composers)),
         )
     else:
         memory = to_zip_response([output(c) for c in conversion.composers])

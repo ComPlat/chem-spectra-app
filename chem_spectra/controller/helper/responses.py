@@ -17,19 +17,32 @@ def get_fname(abs_path, filename, is_src):
     return f'{header}{filename}.{ext}'
 
 
-def to_zip_response(src_tmp_arr, filename=False, src_idx=-1):
-    tmp_arr = [el for el in src_tmp_arr if el]
+def to_zip_response(src_tmp_arr, filename=False, src_idx=-1, names=None):
+    """The files in a zip. Each entry is named `names[i]` when given (the
+    extension added), else after `filename`, else after its temporary file."""
+    pairs = [(el, names[i] if names else None)
+             for i, el in enumerate(src_tmp_arr) if el]
+    tmp_arr = [el for el, _ in pairs]
     memory = io.BytesIO()
     with zipfile.ZipFile(memory, 'w') as zf:
-        for idx, tmp in enumerate(tmp_arr):
+        for idx, (tmp, name) in enumerate(pairs):
             abs_path = tmp.name
             is_src = idx == src_idx
-            fname = get_fname(abs_path, filename, is_src).replace(' ', '_')
+            fname = get_fname(abs_path, name or filename, is_src).replace(' ', '_')
             zf.write(abs_path, fname)
     memory.seek(0)
     for tmp in tmp_arr:
         tmp.close()
     return memory
+
+
+def processed_entry_names(fname, count):
+    """Entry stems for an upload that answers several spectra (a processed
+    Bruker upload): `<base>_processed_<i>`, where `<base>` is the upload's
+    name up to its first dot. The ELN names each such attachment after its
+    entry, and falls back to exactly this when an entry name says nothing."""
+    base = str(fname or 'spectrum').replace('\\', '/').split('/')[-1].split('.')[0]
+    return [f'{base or "spectrum"}_processed_{i}' for i in range(count)]
 
 
 def zip_base_stem_from_fname(fname):
