@@ -41,8 +41,9 @@ from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.reader import read_jcamp
 from chem_spectra.lib.converter.jcamp.curve import (
-    JcampCurveConverter, UnconvertibleSpectrum, is_transmittance_unit,
+    JcampCurveConverter, UnconvertibleSpectrum,
 )
+from chem_spectra.lib.converter.jcamp.units import is_transmittance_unit
 from chem_spectra.lib.converter.jcamp.techniques import SPECTRUM_TECHNIQUES
 
 ABSORBANCE_SHAPED = './tests/fixtures/source/JPK-948.jdx'   # declares ABSORBANCE
