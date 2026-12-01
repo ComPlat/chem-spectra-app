@@ -175,7 +175,17 @@ class Params(dict):
     `params.ext`. A property reads the key, so a key the empty-request
     defaults leave out (`ext`, `user_data_type_mapping`) raises KeyError,
     exactly as indexing it does.
+
+    Read-only: a change is a new Params (`Params({**params, key: value})`),
+    so a setting one reader adjusts cannot leak into another's.
     """
+
+    def _read_only(self, *args, **kwargs):
+        raise TypeError('Params is read-only; build a new one instead')
+
+    __setitem__ = __delitem__ = __ior__ = _read_only
+    # `clear` is a setting here: its property already stands in for dict.clear
+    update = pop = popitem = setdefault = _read_only
 
     @property
     def select_x(self) -> Any:

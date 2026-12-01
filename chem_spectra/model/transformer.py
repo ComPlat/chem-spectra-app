@@ -28,6 +28,7 @@ from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.composer.base import BaseComposer     # noqa: F401
 from chem_spectra.lib.converter.nmrium.base import NMRiumDataConverter
 from chem_spectra.lib.converter.jcamp.data_parse import UnparsableJcampData
+from chem_spectra.lib.converter.share import Params
 import numpy as np
 
 from chem_spectra.lib.composer.overlay import (
@@ -447,8 +448,11 @@ class TransformerModel:
                     if not ccp.core.params.get('list_max_min_peaks'):
                         spectra_list = cv_state.get('spectraList') or []
                         if 0 <= curve_idx < len(spectra_list):
-                            ccp.core.params['list_max_min_peaks'] = \
-                                (spectra_list[curve_idx] or {}).get('list')
+                            ccp.core.params = Params({
+                                **ccp.core.params,
+                                'list_max_min_peaks':
+                                    (spectra_list[curve_idx] or {}).get('list'),
+                            })
 
             core_label_x = ccp.core.label['x']
             core_label_y = ccp.core.label['y']

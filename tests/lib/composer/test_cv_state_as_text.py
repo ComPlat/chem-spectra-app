@@ -11,6 +11,7 @@ import json
 from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
+from chem_spectra.lib.converter.share import Params
 
 SOURCE = './tests/fixtures/source/cyclicvoltammetry/RCV_LSH-R444_full+Fc.jdx'
 
@@ -25,7 +26,7 @@ STATE = {
 
 def _composer_with_text_state():
     converter = JcampCurveConverter(JcampBaseConverter(SOURCE))
-    converter.params['cyclicvolta'] = json.dumps(STATE)
+    converter.params = Params({**converter.params, 'cyclicvolta': json.dumps(STATE)})
     return CurveComposer(converter)
 
 
