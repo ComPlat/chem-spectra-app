@@ -151,7 +151,7 @@ class FidBaseConverter:
                 return '15N'
             elif '29Si' in ncls:
                 return '29Si'
-        except: # noqa
+        except TypeError:  # no nucleus recorded
             pass
         return '13C'
 

@@ -104,7 +104,7 @@ def search_processed_file(td):
         pdata_dir = find_and_get_dir(td, 'pdata')
         for _root, dirs, _ in os.walk(pdata_dir):
             return (len(dirs) > 0)
-    except:
+    except (OSError, TypeError):
         return False
 
 def find_and_get_dir(path, name):
@@ -139,7 +139,7 @@ def search_bag_it_file(td):
     """
     try:
         roots = find_dirs(td, 'bagit.txt')
-    except:     # noqa: E722
+    except (OSError, TypeError):
         return False
     if len(roots) > 1:
         raise UnconvertibleSpectrum(

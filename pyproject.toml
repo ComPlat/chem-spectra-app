@@ -78,18 +78,6 @@ select = ["UP", "F", "E722", "B", "C901"]
 [tool.ruff.lint.mccabe]
 max-complexity = 15
 
-# A ratchet: the files that still hold a bare `except:`. Remove a file once
-# its handlers catch what they are meant to; never add one.
-[tool.ruff.lint.per-file-ignores]
-"chem_spectra/controller/helper/share.py" = ["E722"]
-"chem_spectra/lib/converter/fid/base.py" = ["E722"]
-"chem_spectra/lib/converter/fid/bruker.py" = ["E722"]
-"chem_spectra/lib/converter/jcamp/base.py" = ["E722"]
-"chem_spectra/lib/converter/ms.py" = ["E722"]
-"chem_spectra/lib/converter/share.py" = ["E722"]
-"chem_spectra/lib/shared/calc.py" = ["E722"]
-"chem_spectra/model/transformer.py" = ["E722"]
-
 [tool.mypy]
 python_version = "3.14"
 ignore_missing_imports = true

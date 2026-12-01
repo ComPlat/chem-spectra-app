@@ -128,13 +128,13 @@ def to_zip_bag_it_response(src_tmp_arr, filename=False, src_idx=-1):
 def parse_float(val, default):
     try:
         return float(val)
-    except:  # noqa
+    except (TypeError, ValueError):
         return float(default)
 
 def parse_int(val, default):
     try:
         return int(val)
-    except:  # noqa
+    except (TypeError, ValueError):
         return int(default)
 
 

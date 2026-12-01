@@ -1,5 +1,6 @@
 from chem_spectra.lib.converter.jcamp.techniques import technique_for
 from chem_spectra.lib.shared.ms_scan import scan_ratios
+import zlib
 import hashlib
 import subprocess as sbp
 import time
@@ -265,7 +266,7 @@ class MSConverter:
                 try:
                     spc = data.peaks('raw')
                     spectra.append(reduce_pts(spc))
-                except:
+                except (ValueError, zlib.error):  # an undecodable scan
                     spectra.append(np.array([]))
                     continue
 

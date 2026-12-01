@@ -10,7 +10,7 @@ def search_brucker_processed(td):
         pdata_dir = find_dir(td, 'pdata')
         target_dir = get_processed_data(pdata_dir)
         return target_dir
-    except:     # noqa: E722
+    except (OSError, TypeError):
         return False
 
 def find_dir(path, name):
@@ -56,7 +56,7 @@ class FidHasBruckerProcessed:
             
             try:
               processed_data = ng.process.proc_bl.baseline_corrector(processed_data, wd=20)  # baseline correction     # noqa: E501
-            except:
+            except (ValueError, IndexError):  # too short, or flat: left uncorrected
               pass
             processed_data = ng.proc_base.di(processed_data)                # discard the imaginaries
 

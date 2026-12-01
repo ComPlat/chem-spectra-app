@@ -232,7 +232,7 @@ def parse_params(params):
         axes = axesUnitsDic.get('axes', [{'xUnit': '', 'yUnit': ''}])
         try:
             axesUnits = axes[jcamp_idx]
-        except:
+        except (IndexError, TypeError):
             pass
 
     cyclicvolta = params.get('cyclic_volta')
@@ -272,7 +272,7 @@ def parse_params(params):
     try:
         if select_x and float(select_x) != 0.0 and ref_name != '- - -':
             delta = float(ref_value) - float(select_x)
-    except:  # noqa
+    except (TypeError, ValueError):
         pass
 
     return {
