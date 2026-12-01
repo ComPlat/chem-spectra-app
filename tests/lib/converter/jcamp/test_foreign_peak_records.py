@@ -11,7 +11,7 @@ table block) around made-up data.
 import base64
 import re
 
-from chem_spectra.lib.converter.jcamp.curve import peak_table_rows
+from chem_spectra.lib.converter.jcamp.peaks import peak_table_rows
 
 FIXTURE = './tests/fixtures/source/mnova/mnova_1h_multiplets.jdx'
 
