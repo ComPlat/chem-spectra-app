@@ -1,10 +1,7 @@
 from collections import defaultdict
-import matplotlib
-matplotlib.use('Agg')
-
-from rdkit import Chem  # noqa: E402
-from rdkit.Chem.Draw import rdMolDraw2D  # noqa: E402  # To show molecules
-from matplotlib import colors as mcolors  # noqa: E402
+from matplotlib import colors as mcolors
+from rdkit import Chem
+from rdkit.Chem.Draw import rdMolDraw2D  # To show molecules
 
 
 colors = [

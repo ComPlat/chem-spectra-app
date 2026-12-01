@@ -4,8 +4,8 @@ For every key in data_type.json this asserts the four things the sixteen
 `is_*` booleans currently decide between them: peak threshold, x-axis
 orientation, x-label style and y-label style.
 
-The axis assertions capture what the composer actually draws, by spying on
-`plt.xlim`/`plt.xlabel`/`plt.ylabel`, rather than re-deriving the condition
+The axis assertions read what the composer actually drew -- the x limits
+and axis labels of the figure it saved -- rather than re-deriving the condition
 in `CurveComposer.tf_img`. Re-deriving it would make the test a copy of the
 code and it would agree with any regression.
 
@@ -23,9 +23,7 @@ import pytest
 
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
-# CurveComposer selects the Agg backend on import, so import pyplot after it
 from chem_spectra.lib.composer.curve import CurveComposer
-import chem_spectra.lib.composer.curve as curve_module
 
 SOURCE = './tests/fixtures/source/hplc/chromatogram.jdx'
 HEADER = '##DATA TYPE=HPLC UV/VIS SPECTRUM'
@@ -68,48 +66,32 @@ def _mapping_keys():
 
 
 @pytest.fixture
-def render():
+def render(saved_figures):
     """Render a spectrum of the given datatype; report what it drew."""
     template = open(SOURCE).read()
-    saved = (curve_module.plt.xlim, curve_module.plt.xlabel, curve_module.plt.ylabel)
 
     def _render(datatype, tmp_path):
         target = tmp_path / 'probe.jdx'
         target.write_text(template.replace(HEADER, '##DATA TYPE=' + datatype, 1))
 
-        drawn = {}
-        real_xlim, real_xlabel, real_ylabel = saved
+        converter = JcampCurveConverter(JcampBaseConverter(str(target)))
+        composer = CurveComposer(converter)
+        composer.tf_img().close()
 
-        def spy_xlim(*args, **kwargs):
-            if args:
-                drawn['xlim'] = args
-            return real_xlim(*args, **kwargs)
-
-        def spy_xlabel(text, **kwargs):
-            drawn['xlabel'] = text
-            return real_xlabel(text, **kwargs)
-
-        def spy_ylabel(text, **kwargs):
-            drawn['ylabel'] = text
-            return real_ylabel(text, **kwargs)
-
-        curve_module.plt.xlim = spy_xlim
-        curve_module.plt.xlabel = spy_xlabel
-        curve_module.plt.ylabel = spy_ylabel
-        try:
-            converter = JcampCurveConverter(JcampBaseConverter(str(target)))
-            composer = CurveComposer(converter)
-            composer.tf_img().close()
-        finally:
-            curve_module.plt.xlim, curve_module.plt.xlabel, curve_module.plt.ylabel = saved
-
+        ax = saved_figures[-1].axes[0]
+        # the orientation is the composer's choice, not matplotlib's autoscale
+        assert not ax.get_autoscalex_on(), f'{datatype}: the x limits were never set'
+        drawn = {
+            'xlim': ax.get_xlim(),
+            'xlabel': ax.get_xlabel(),
+            'ylabel': ax.get_ylabel(),
+        }
         low, high = drawn['xlim']
         drawn['orientation'] = 'forward' if low < high else 'reversed'
         drawn['threshold'] = converter.threshold
         return drawn
 
-    yield _render
-    curve_module.plt.xlim, curve_module.plt.xlabel, curve_module.plt.ylabel = saved
+    return _render
 
 
 def _x_style(label):

@@ -29,9 +29,10 @@ from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.composer.base import BaseComposer     # noqa: F401
 from chem_spectra.lib.converter.nmrium.base import NMRiumDataConverter
 from chem_spectra.lib.converter.jcamp.data_parse import UnparsableJcampData
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib import ticker  # noqa: E402
+import numpy as np
+from matplotlib import ticker
+
+from chem_spectra.lib.shared.figure import drawing, new_figure, save_png
 
 from chem_spectra.model.concern.property import decorate_sim_property
 
@@ -421,16 +422,12 @@ class TransformerModel:
         tf_jcamp = ccp.tf_jcamp()
         return tf_jcamp
 
+    @drawing(**{'legend.loc': 'upper left'})
     def tf_combine(self, list_file_names=None, extraParams=None):  # noqa: C901
         if not self.multiple_files:
             return False
 
-        # rcParams outlive the request, so a value left unset here is
-        # whatever the worker's previous image used: tf_img sets 200
-        plt.rcParams['figure.figsize'] = [16, 9]
-        plt.rcParams['figure.dpi'] = 200
-        plt.rcParams['font.size'] = 14
-        plt.rcParams['legend.loc'] = 'upper left'
+        fig, ax = new_figure()
         try:
             curve_idx = int(self.params.get('jcamp_idx', 0) or 0)
         except (TypeError, ValueError):
@@ -456,13 +453,10 @@ class TransformerModel:
         self.multiple_files.sort(key=lambda file: file.name)
 
         # Before anything is drawn. The converter refuses a 2D file too, but
-        # it does so from inside the loop below, after earlier files have
-        # already been plotted onto the module-global pyplot figure -- and
-        # nothing on the raising path clears it. The curves then stayed on
-        # `plt.gca()` and appeared in the *next* image this worker rendered,
-        # for a different request, which the ELN stores as that spectrum's
-        # attachment image. Asking every file first also saves converting and
-        # rendering the members before the one that will be refused.
+        # only from inside the loop below, after the members before it have
+        # been converted and drawn. Asking every file first saves that work.
+        # (When images were drawn with pyplot, those half-drawn curves also
+        # outlived the refusal and appeared in the worker's next image.)
         for file in self.multiple_files:
             refuse_if_multi_dimensional(
                 header_from_text(file.core[:HEADER_BYTES]),
@@ -494,8 +488,8 @@ class TransformerModel:
                 if len(ms_ys) and np.max(ms_ys) > 0:
                     ms_ys = 100.0 * ms_ys / np.max(ms_ys)
                 # the next colour of the cycle the curves take theirs from
-                color = plt.gca()._get_lines.get_next_color()
-                plt.vlines(ms_xs, 0, ms_ys, colors=color, label=filename)
+                color = ax._get_lines.get_next_color()
+                ax.vlines(ms_xs, 0, ms_ys, colors=color, label=filename)
                 if not xlabel:
                     # the MS image's own labels, unless a curve gives some
                     xlabel, ylabel = 'X (m/z)', 'Y (Relative Abundance)'
@@ -569,7 +563,7 @@ class TransformerModel:
                     else:
                         filename = 'DESORPTION'
                         marker = 'v'
-                plt.plot(xs, y_values, label=filename, marker=marker)
+                ax.plot(xs, y_values, label=filename, marker=marker)
                 plotted_any = True
                 inverted.append(bool(getattr(ccp.core, 'draw_y_inverted', False)))
                 if len(xs):
@@ -618,9 +612,9 @@ class TransformerModel:
             x_min = min(lo for lo, _ in x_ranges)
             x_max = max(hi for _, hi in x_ranges)
             if all(x_reversed):
-                plt.xlim(x_max, x_min)
+                ax.set_xlim(x_max, x_min)
             else:
-                plt.xlim(x_min, x_max)
+                ax.set_xlim(x_min, x_max)
 
         if active_tcp is not None:
             # A figure has one y axis and flip_overlay_if_inverted turns it
@@ -633,10 +627,10 @@ class TransformerModel:
                 core.draw_y_inverted = False
             try:
                 y_boundary_min, y_boundary_max = active_tcp.plot_overlays(
-                    plt, active_y_values, adjust_xlim=False,
+                    ax, active_y_values, adjust_xlim=False,
                 )
-                ymin, ymax = plt.gca().get_ylim()
-                plt.ylim(min(ymin, y_boundary_min), max(ymax, y_boundary_max))
+                ymin, ymax = ax.get_ylim()
+                ax.set_ylim(min(ymin, y_boundary_min), max(ymax, y_boundary_max))
             except Exception:
                 logger.exception(
                     'tf_combine: failed to draw overlays for the active spectrum'
@@ -644,9 +638,8 @@ class TransformerModel:
             finally:
                 core.draw_y_inverted = was_inverted
 
-        plt.xlabel(xlabel, fontsize=18)
-        plt.ylabel(ylabel, fontsize=18)
-        ax = plt.gca()
+        ax.set_xlabel(xlabel, fontsize=18)
+        ax.set_ylabel(ylabel, fontsize=18)
         if flip_overlay_if_inverted(ax, inverted):
             logger.info(
                 'overlay mixes inverted and upright spectra; drawing it '
@@ -677,14 +670,7 @@ class TransformerModel:
             # successful overlay of nothing. Returning False lets the
             # controller's `if not tf_combine: abort(400)` reject it.
             logger.warning('no usable spectra to combine; rejecting the request')
-            plt.clf()
-            plt.cla()
             return False
-        plt.grid(False)
-        plt.legend()
-        tf_img = tempfile.NamedTemporaryFile(suffix='.png')
-        plt.savefig(tf_img, format='png')
-        tf_img.seek(0)
-        plt.clf()
-        plt.cla()
-        return tf_img
+        ax.grid(False)
+        ax.legend()
+        return save_png(fig)

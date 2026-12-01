@@ -2,9 +2,8 @@ import pytest
 
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
-# the composer module selects the Agg backend on import, so import pyplot after it
 from chem_spectra.lib.composer.curve import CurveComposer
-import matplotlib.pyplot as plt  # noqa: E402
+from chem_spectra.lib.shared.figure import new_figure
 
 source_nmr = './tests/fixtures/source/1H.dx'
 
@@ -83,12 +82,9 @@ def test_plot_overlays_returns_boundaries(composer):
     composer.core.mpy_itg_table = ['(1, 1.0, 2.0, 0.0, 1.0, 0.0, m, 1.0)\n']
     composer.core.mpy_pks_table = ['(1, 1.5, 100.0)\n']
 
-    fig = plt.figure()
-    try:
-        y_boundary_min, y_boundary_max = composer.plot_overlays(
-            plt, adjust_xlim=False,
-        )
-    finally:
-        plt.close(fig)
+    _fig, ax = new_figure()
+    y_boundary_min, y_boundary_max = composer.plot_overlays(
+        ax, adjust_xlim=False,
+    )
 
     assert y_boundary_min < y_boundary_max

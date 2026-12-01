@@ -273,31 +273,32 @@ def test_what_counts_as_nmr_for_the_wording(header, expected):
     assert declares_nmr(f'##TITLE=t\n{header}\n') is expected
 
 
-# - - - a refusal must not leave anything behind on the shared figure - - -
+# - - - a refusal must not leave anything behind for the next image - - -
 
-def test_a_refused_overlay_leaves_the_figure_clean(client, tmp_path):
-    """`/combine_images` plots onto the module-global pyplot figure.
+def test_a_refused_overlay_leaves_the_figure_clean(client, tmp_path,
+                                                   saved_figures):
+    """`/combine_images` used to plot onto the module-global pyplot figure.
 
     The converter refuses a 2D member from inside that loop, after the
     earlier files have already been drawn, and nothing on the raising path
-    clears the figure. The curves stayed on `plt.gca()` and were drawn into
-    the *next* image the worker rendered -- a different request, whose
-    attachment image the ELN then stores. One request corrupting another's
-    saved preview is worse than the flattening this PR set out to fix.
+    cleared the figure. The curves were drawn into the *next* image the
+    worker rendered -- a different request, whose attachment image the ELN
+    then stores. Each image now has a figure of its own; this pins that the
+    next overlay holds only its own curves.
 
     The files are named so the 1D one sorts first and is plotted before the
     2D one raises.
     """
     import json
 
-    import matplotlib.pyplot as plt
+    from tests.lib.converter.test_refusals_leave_no_state import (
+        _next_overlay_labels,
+    )
 
     with open(ONE_D, 'rb') as handle:
         one_d = handle.read()
     two_d = _two_d(tmp_path).read_bytes()
 
-    plt.clf()
-    plt.cla()
     response = client.post(
         '/combine_images',
         content_type='multipart/form-data',
@@ -308,9 +309,8 @@ def test_a_refused_overlay_leaves_the_figure_clean(client, tmp_path):
     assert '2D' in json.loads(response.data)['error']
     # the refusal names the member, because the caller sent several files
     assert 'b_2d' in json.loads(response.data)['error']
-    assert len(plt.gca().lines) == 0, (
-        f'a refused overlay left {len(plt.gca().lines)} curve(s) on the '
-        'shared figure')
+    assert _next_overlay_labels(client, saved_figures) == [
+        '13C-CPD.dx', '13C-DEPT135.dx']
 
 
 def test_a_refused_overlay_does_not_convert_the_other_members(client,

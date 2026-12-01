@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from chem_spectra.lib.shared.figure import drawing, new_figure
+
 
 def _strip_archive_suffix(name: str) -> str:
     lower = name.lower()
@@ -638,6 +640,7 @@ def _classify_lcms_header(header: dict) -> tuple[str | None, str | None]:
     return kind, polarity
 
 
+@drawing()
 def lcms_preview_image_from_jdx_files(  # noqa: C901
     jdx_files: list,
     params: dict | None = None,
@@ -746,7 +749,6 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
         return None
 
     try:
-        import matplotlib.pyplot as plt  # type: ignore
         import matplotlib.path as mpath  # type: ignore
         from matplotlib.ticker import MultipleLocator  # type: ignore
         import numpy as np  # type: ignore
@@ -754,11 +756,7 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
     except Exception:
         return None
 
-    plt.rcParams["figure.figsize"] = [16, 9]
-    plt.rcParams["figure.dpi"] = 200
-    plt.rcParams["font.size"] = 14
-
-    fig, axes = plt.subplots(2, 1)
+    fig, axes = new_figure(2, 1)
     uvvis_ax, ms_ax = axes
 
     if uvvis_data is not None:
@@ -929,13 +927,10 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
     preview_base = _lcms_preview_basename(paths, params)
     preview_name = f"{preview_base}.png" if preview_base else "lcms_preview.png"
     buffer = io.BytesIO()
-    plt.savefig(buffer, format="png")
+    fig.savefig(buffer, format="png")
     buffer.seek(0)
     tf_img = _write_named_file(buffer.read(), preview_name)
     buffer.close()
-    plt.clf()
-    plt.cla()
-    plt.close(fig)
     return tf_img
 
 

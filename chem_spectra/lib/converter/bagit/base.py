@@ -1,6 +1,5 @@
 import os
 import base64
-import tempfile
 import json
 import logging
 import math
@@ -21,9 +20,10 @@ from chem_spectra.lib.composer.curve import (
 from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.composer.lcms_converter_app import LCMSConverterAppComposer
 from chem_spectra.lib.converter.bagit.lcms_builder import append_lcms_group
-import numpy as np  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib import ticker  # noqa: E402
+import numpy as np
+from matplotlib import ticker
+
+from chem_spectra.lib.shared.figure import drawing, new_figure, save_png
 
 logger = logging.getLogger(__name__)
 
@@ -272,6 +272,7 @@ class BagItBaseConverter:
             return types.pop()
         return 'bagit'
 
+    @drawing()
     def __combine_images(self, list_composer):  # noqa: C901
         non_lcms_techniques = [
             c for c in list_composer
@@ -282,11 +283,7 @@ class BagItBaseConverter:
             return None
         list_composer = non_lcms_techniques
 
-        # rcParams outlive the request, so a value left unset here is
-        # whatever the worker's previous image used: tf_img sets 200
-        plt.rcParams['figure.figsize'] = [16, 9]
-        plt.rcParams['figure.dpi'] = 200
-        plt.rcParams['font.size'] = 14
+        fig, ax = new_figure()
 
         cv_mode = False
         cv_abs_max = 0.0
@@ -343,7 +340,7 @@ class BagItBaseConverter:
                     filename = 'DESORPTION'
                     marker = 'v'
 
-            plt.plot(xs, y_values, label=filename, marker=marker)
+            ax.plot(xs, y_values, label=filename, marker=marker)
             if idx == active_idx:
                 active_composer, active_y_values = composer, y_values
                 if composer._technique().cyclic_voltammetry:
@@ -352,16 +349,16 @@ class BagItBaseConverter:
             if composer._technique().x_axis == 'xrd':
                 waveLength = composer.core.params['waveLength']
                 label = f"X ({composer.core.label['x']}), WL={waveLength['value']} {waveLength['unit']}"    # noqa: E501
-                plt.xlabel((label), fontsize=18)
+                ax.set_xlabel((label), fontsize=18)
             elif (composer._technique().cyclic_voltammetry):
-                plt.xlabel(f"{composer.core.label['x']}", fontsize=18)
+                ax.set_xlabel(f"{composer.core.label['x']}", fontsize=18)
             else:
-                plt.xlabel(f"X ({composer.core.label['x']})", fontsize=18)
+                ax.set_xlabel(f"X ({composer.core.label['x']})", fontsize=18)
 
             if (composer._technique().cyclic_voltammetry):
-                plt.ylabel(f"{composer.core.label['y']}", fontsize=18)
+                ax.set_ylabel(f"{composer.core.label['y']}", fontsize=18)
             else:
-                plt.ylabel(f"Y ({composer.core.label['y']})", fontsize=18)
+                ax.set_ylabel(f"Y ({composer.core.label['y']})", fontsize=18)
 
         inverted = [
             bool(getattr(c.core, 'draw_y_inverted', False))
@@ -377,10 +374,10 @@ class BagItBaseConverter:
                 core.draw_y_inverted = False
             try:
                 y_boundary_min, y_boundary_max = active_composer.plot_overlays(
-                    plt, active_y_values, adjust_xlim=False,
+                    ax, active_y_values, adjust_xlim=False,
                 )
-                ymin, ymax = plt.gca().get_ylim()
-                plt.ylim(min(ymin, y_boundary_min), max(ymax, y_boundary_max))
+                ymin, ymax = ax.get_ylim()
+                ax.set_ylim(min(ymin, y_boundary_min), max(ymax, y_boundary_max))
             except Exception:
                 logger.exception(
                     'combine_images: failed to draw overlays for the active '
@@ -389,7 +386,7 @@ class BagItBaseConverter:
             finally:
                 core.draw_y_inverted = was_inverted
 
-        if flip_overlay_if_inverted(plt.gca(), inverted):
+        if flip_overlay_if_inverted(ax, inverted):
             logger.info(
                 'archive overlay mixes inverted and upright spectra; drawing '
                 'it upright',
@@ -398,7 +395,6 @@ class BagItBaseConverter:
         if cv_mode and cv_abs_max > 0:
             exp = int(math.floor(math.log10(cv_abs_max))) if cv_abs_max > 0 else 0
             base = (10.0 ** exp) if exp != 0 else 1.0
-            ax = plt.gca()
             ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _:
                 f"{(y / base):.3g}"
             ))
@@ -413,10 +409,5 @@ class BagItBaseConverter:
                     clip_on=False
                 )
 
-        plt.legend()
-        tf_img = tempfile.NamedTemporaryFile(suffix='.png')
-        plt.savefig(tf_img, format='png')
-        tf_img.seek(0)
-        plt.clf()
-        plt.cla()
-        return tf_img
+        ax.legend()
+        return save_png(fig)

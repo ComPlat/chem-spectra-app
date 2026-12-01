@@ -48,25 +48,26 @@ def test_none_passes_through():
     assert shorten_label(None) is None
 
 
-def test_the_combined_image_actually_uses_it(tmp_path):
+def _curve_labels(fig):
+    """The labels given to the curves drawn on the figure's axes.
+
+    matplotlib names an unlabelled line `_child<n>`; the leading underscore
+    is what keeps it out of the legend, and what tells it apart here.
+    """
+    return [line.get_label() for line in fig.axes[0].lines
+            if not line.get_label().startswith('_')]
+
+
+def test_the_combined_image_actually_uses_it(tmp_path, saved_figures):
     """Asserted through tf_combine, not just on the helper.
 
-    The bug is about what reaches `plt.plot(label=...)`; a helper-only test
-    would pass with the call site unchanged.
+    The bug is about which label reaches the curve drawn in the combined
+    image; a helper-only test would pass with the call site unchanged.
     """
     import io
-    import chem_spectra.model.transformer as transformer_module
     from werkzeug.datastructures import FileStorage
     from chem_spectra.controller.helper.file_container import FileContainer
     from chem_spectra.model.transformer import TransformerModel
-
-    drawn = []
-    real_plot = transformer_module.plt.plot
-
-    def spy_plot(*args, **kwargs):
-        if 'label' in kwargs:
-            drawn.append(kwargs['label'])
-        return real_plot(*args, **kwargs)
 
     long_name = 'a-very-long-sample-identifier-from-the-instrument-run-seven_13C.jdx'
     payload = open('./tests/fixtures/source/1H.dx', 'rb').read()
@@ -75,20 +76,18 @@ def test_the_combined_image_actually_uses_it(tmp_path):
         for _ in range(2)
     ]
 
-    transformer_module.plt.plot = spy_plot
-    try:
-        with open('./tests/fixtures/source/molfile/svs813f1_B.mol') as molfile:
-            TransformerModel(None, molfile=molfile, params={'ext': 'jdx'},
-                             multiple_files=files).tf_combine()
-    finally:
-        transformer_module.plt.plot = real_plot
+    with open('./tests/fixtures/source/molfile/svs813f1_B.mol') as molfile:
+        TransformerModel(None, molfile=molfile, params={'ext': 'jdx'},
+                         multiple_files=files).tf_combine()
 
+    assert saved_figures, 'no image was saved'
+    drawn = _curve_labels(saved_figures[-1])
     assert drawn, 'nothing was plotted'
     assert all(len(label) <= LEGEND_LABEL_MAX for label in drawn)
     assert drawn[0].endswith('_13C.jdx')
 
 
-def test_the_bagit_combined_image_uses_names_not_indices():
+def test_the_bagit_combined_image_uses_names_not_indices(saved_figures):
     """The BagIt legend read `0, 1, 2 ...` -- it never showed a filename.
 
     `__combine_images` took a `list_file_names` parameter that its only caller
@@ -99,27 +98,16 @@ def test_the_bagit_combined_image_uses_names_not_indices():
     """
     import tempfile
     import zipfile
-    import chem_spectra.lib.converter.bagit.base as bagit_module
     from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
 
-    drawn = []
-    real_plot = bagit_module.plt.plot
+    with tempfile.TemporaryDirectory() as td:
+        archive = './tests/fixtures/source/bagit/cv/File053_BagIt.zip'
+        with zipfile.ZipFile(archive, 'r') as z:
+            z.extractall(td)
+        _ = BagItBaseConverter(td).combined_image
 
-    def spy_plot(*args, **kwargs):
-        if 'label' in kwargs:
-            drawn.append(kwargs['label'])
-        return real_plot(*args, **kwargs)
-
-    bagit_module.plt.plot = spy_plot
-    try:
-        with tempfile.TemporaryDirectory() as td:
-            archive = './tests/fixtures/source/bagit/cv/File053_BagIt.zip'
-            with zipfile.ZipFile(archive, 'r') as z:
-                z.extractall(td)
-            _ = BagItBaseConverter(td).combined_image
-    finally:
-        bagit_module.plt.plot = real_plot
-
+    assert saved_figures, 'no image was saved'
+    drawn = _curve_labels(saved_figures[-1])
     assert drawn, 'nothing was plotted'
     assert not all(label.isdigit() for label in drawn), (
         'legend fell back to indices; the filename is not reaching the plot')

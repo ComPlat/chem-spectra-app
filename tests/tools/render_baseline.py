@@ -153,8 +153,9 @@ def main(argv=None):
         return 0
 
     before = json.loads(Path(args.path).read_text())
-    changed = sorted(k for k in before.keys() | current.keys()
-                     if before.get(k) != current.get(k))
+    # Only what ran this time: a record made with --corpus can be checked
+    # without it, against the fixtures and overlays alone.
+    changed = sorted(k for k in current if before.get(k) != current[k])
     for key in changed:
         print(f'{key}\n  before {before.get(key)}\n  after  {current.get(key)}')
     print(f'{len(changed)} of {len(current)} inputs differ; {images} images')

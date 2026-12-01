@@ -14,8 +14,7 @@ mirror images of each other.
 
 Measured rather than restated, following `test_ms_orientation.py`: the
 registry value is only worth what the render does with it. The axis limits
-have to be read *during* `savefig`, since `tf_img` calls `plt.clf()`
-immediately afterwards.
+are read from the figure `tf_img` saved (the `saved_figures` fixture).
 
 The probe file is `IR.dx` with only its `##DATA TYPE=` swapped for `SQUID`
 -- a real datatype chemotion-converter-app emits and this app deliberately
@@ -25,7 +24,6 @@ assertion below is a statement about the drawn axis alone, which is the
 thing the editor has to agree with.
 """
 
-import chem_spectra.lib.composer.curve as curve_module
 from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
@@ -37,20 +35,9 @@ from tests.lib.converter.jcamp.test_unknown_datatype_preserved import (
 )
 
 
-def _rendered_xlim(composer):
-    captured = {}
-    real_savefig = curve_module.plt.savefig
-
-    def spy_savefig(*args, **kwargs):
-        captured['xlim'] = curve_module.plt.gca().get_xlim()
-        return real_savefig(*args, **kwargs)
-
-    curve_module.plt.savefig = spy_savefig
-    try:
-        composer.tf_img().close()
-    finally:
-        curve_module.plt.savefig = real_savefig
-    return captured['xlim']
+def _rendered_xlim(composer, saved_figures):
+    composer.tf_img().close()
+    return saved_figures[-1].axes[0].get_xlim()
 
 
 def _compose(path):
@@ -61,10 +48,10 @@ def test_the_registry_entry_is_not_reversed():
     assert UNKNOWN_TECHNIQUE.x_reversed is False
 
 
-def test_an_unrecognised_file_renders_ascending(tmp_path):
+def test_an_unrecognised_file_renders_ascending(tmp_path, saved_figures):
     """The measurement the registry value has to agree with."""
     path = write_with_datatype(tmp_path, 'SQUID')
-    low, high = _rendered_xlim(_compose(path))
+    low, high = _rendered_xlim(_compose(path), saved_figures)
     assert low < high, 'an unrecognised file rendered descending'
 
 
@@ -80,12 +67,12 @@ def test_the_stored_points_still_descend(tmp_path):
     assert core.xs[0] > core.xs[-1]
 
 
-def test_a_recognised_reversed_technique_is_unaffected():
+def test_a_recognised_reversed_technique_is_unaffected(saved_figures):
     """The flip must not reach anything that chose its orientation.
 
     IR is the neighbouring case: same fixture, same generic curve styling,
     and it stays reversed because its entry says so.
     """
     assert SPECTRUM_TECHNIQUES['INFRARED'].x_reversed is True
-    low, high = _rendered_xlim(_compose('./tests/fixtures/source/IR.dx'))
+    low, high = _rendered_xlim(_compose('./tests/fixtures/source/IR.dx'), saved_figures)
     assert low > high, 'an infrared spectrum rendered ascending'
