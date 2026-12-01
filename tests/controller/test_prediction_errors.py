@@ -285,7 +285,7 @@ def test_ms_refuses_a_spectrum_that_is_not_a_mass_spectrum(client, predictors):
 def test_ms_conversion_failure_stays_in_the_outline(
         client, predictors, error, code):
     with mock.patch(
-            'chem_spectra.controller.inference_api.TraModel.to_composer',
+            'chem_spectra.controller.inference_api.TraModel.convert',
             side_effect=error):
         outline = _outline(_post(client, MS, {
             'molfile': _molfile(),
