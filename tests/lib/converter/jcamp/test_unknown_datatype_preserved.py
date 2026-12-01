@@ -88,11 +88,11 @@ def test_structural_blocks_are_never_mistaken_for_the_measurement(tmp_path):
     written before this fix) holds only LINK and PEAKTABLE markers. None of
     them names a technique, so the answer stays empty rather than 'LINK'."""
     core = JcampBaseConverter(write_with_datatype(tmp_path, 'SQUID'))
-    assert core._JcampBaseConverter__unrecognised_datatype() == 'SQUID'
+    assert core._unrecognised_datatype() == 'SQUID'
     core.datatypes = ['LINK', 'PEAKTABLE', 'PEAKTABLE']
-    assert core._JcampBaseConverter__unrecognised_datatype() == ''
+    assert core._unrecognised_datatype() == ''
     core.datatypes = ['LINK', 'NMR FID']
-    assert core._JcampBaseConverter__unrecognised_datatype() == ''
+    assert core._unrecognised_datatype() == ''
 
 
 # The spellings `test_auxiliary_blocks_stay_unmapped` pins as non-measurements.
@@ -119,7 +119,7 @@ def test_an_auxiliary_block_never_wins_over_the_measurement(tmp_path, auxiliary)
     """
     core = JcampBaseConverter(write_with_datatype(tmp_path, 'SQUID'))
     core.datatypes = ['LINK', auxiliary, 'SQUID']
-    assert core._JcampBaseConverter__unrecognised_datatype() == 'SQUID'
+    assert core._unrecognised_datatype() == 'SQUID'
 
 
 @pytest.mark.parametrize('auxiliary', AUXILIARY_SPELLINGS)

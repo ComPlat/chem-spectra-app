@@ -16,7 +16,7 @@ def _command():
     converter = MSConverter.__new__(MSConverter)
     converter.hash_str = 'job'
     converter.tf = SimpleNamespace(name='/tmp/upload.RAW')
-    return converter._MSConverter__build_cmd_msconvert()
+    return converter._build_cmd_msconvert()
 
 
 def test_no_argument_carries_literal_quotes():

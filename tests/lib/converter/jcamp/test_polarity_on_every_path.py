@@ -108,4 +108,4 @@ def test_the_label_headroom_follows_the_band_direction(
     dip's 1.1 and clipped its labels, and a converted UV/VIS trace the reverse.
     """
     composer = _composer(tmp_path, datatype, yunits, ys, xunits, **params)
-    assert composer._CurveComposer__label_headroom() == headroom
+    assert composer._label_headroom() == headroom

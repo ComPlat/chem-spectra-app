@@ -1109,7 +1109,7 @@ def test_the_marker_points_the_way_the_picker_looked(tmp_path):
     """A marker on the opposite side of the trace from its own peak."""
     composer = CurveComposer(
         _absorbance_probe(tmp_path, datatype='INFRARED SPECTRUM'))
-    assert composer._CurveComposer__fakto() == 1
+    assert composer._fakto() == 1
 
 
 # - - - an inverted viewport moves the screen-space offsets with it - - -
@@ -1124,8 +1124,8 @@ def test_the_marker_turns_with_the_viewport(tmp_path):
     alone it pointed into the body of the peak it marks."""
     upright = _ir_composer(tmp_path)
     flipped = _ir_composer(tmp_path, invert_y=True)
-    assert upright._CurveComposer__fakto() == -1
-    assert flipped._CurveComposer__fakto() == 1
+    assert upright._fakto() == -1
+    assert flipped._fakto() == 1
 
 
 def test_the_label_nudge_turns_with_the_viewport(tmp_path):
@@ -1134,8 +1134,8 @@ def test_the_label_nudge_turns_with_the_viewport(tmp_path):
     does not. Unflipped, the nudge pulled the label back over the peak."""
     upright = _ir_composer(tmp_path)
     flipped = _ir_composer(tmp_path, invert_y=True)
-    assert upright._CurveComposer__label_offset(12) == (0, 12)
-    assert flipped._CurveComposer__label_offset(12) == (0, -12)
+    assert upright._label_offset(12) == (0, 12)
+    assert flipped._label_offset(12) == (0, -12)
 
 
 def test_the_units_triple_keeps_the_spaces_inside_its_fields(tmp_path):
@@ -1399,10 +1399,10 @@ def test_the_integral_label_keeps_its_upright_anchor(tmp_path):
     """
     upright = _ir_composer(tmp_path)
     flipped = _ir_composer(tmp_path, invert_y=True)
-    assert upright._CurveComposer__integral_anchor() == {'ha': 'right'}
-    assert flipped._CurveComposer__integral_anchor() == {'ha': 'left'}
+    assert upright._integral_anchor() == {'ha': 'right'}
+    assert flipped._integral_anchor() == {'ha': 'left'}
     # the multiplet label does carry a va, and keeps it
-    assert upright._CurveComposer__rotated_anchor() == {
+    assert upright._rotated_anchor() == {
         'ha': 'right', 'va': 'top'}
 
 
@@ -1676,9 +1676,9 @@ def test_the_inverted_multiplet_label_keeps_its_horizontal_side(tmp_path):
     """
     upright = _ir_composer(tmp_path)
     flipped = _ir_composer(tmp_path, invert_y=True)
-    assert upright._CurveComposer__rotated_anchor() == {
+    assert upright._rotated_anchor() == {
         'ha': 'right', 'va': 'top'}
-    assert flipped._CurveComposer__rotated_anchor() == {
+    assert flipped._rotated_anchor() == {
         'ha': 'left', 'va': 'top'}
 
 

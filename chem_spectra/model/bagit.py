@@ -37,13 +37,13 @@ class BagItModel:
         if target_dir is None:
             self.data, self.images, self.list_csv, self.combined_image = None, None, None, None
         else:
-            ret = self.__read(target_dir, fname)
+            ret = self._read(target_dir, fname)
             if ret is None:
                 self.data, self.images, self.list_csv, self.combined_image = None, None, None, None
             else:
                 self.data, self.images, self.list_csv, self.combined_image = ret
 
-    def __read(self, target_dir, fname):
+    def _read(self, target_dir, fname):
         members = read_members(target_dir, self.raw_params, self.params)
         if members is None:
             return None
@@ -80,7 +80,7 @@ class BagItModel:
                 print(f"Skip empty JCAMP {member.file_name}: {err}")
                 continue
             # Carried on the composer rather than in a parallel list:
-            # __combine_images filters LC/MS and MS composers out again, so
+            # _combine_images filters LC/MS and MS composers out again, so
             # any index-aligned list would silently mislabel the survivors.
             ccp.source_filename = member.file_name
             list_composer.append(ccp)
@@ -98,7 +98,7 @@ class BagItModel:
         self.archive_entry_stems = archive_stems
         self._composers = list_composer
 
-        combined_image = self.__combine_images(list_composer)
+        combined_image = self._combine_images(list_composer)
 
         return list_files, list_images, list_csv, combined_image
 
@@ -139,7 +139,7 @@ class BagItModel:
         return 'bagit'
 
     @drawing()
-    def __combine_images(self, list_composer):
+    def _combine_images(self, list_composer):
         non_lcms_techniques = [
             c for c in list_composer
             if not isinstance(c, LCMSConverterAppComposer)

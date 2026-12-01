@@ -11,7 +11,7 @@ class FidBaseConverter:
         self.params = params
         self.dic = dic
         self.data = data
-        self.__set_properties()
+        self._set_properties()
 
     @classmethod
     def from_directory(cls, target_dir, params=False, fname=''):
@@ -75,7 +75,7 @@ class FidBaseConverter:
         return dic, data
 
 
-    def __set_properties(self):
+    def _set_properties(self):
         self.datatypes = ['NMR SPECTRUM']
         self.datatype = 'NMR SPECTRUM'
         # Not a JCAMP file: this core's own header dict is its only block.
@@ -90,53 +90,53 @@ class FidBaseConverter:
         # which reads the descriptor off whatever base it is given.
         self.technique = SPECTRUM_TECHNIQUES['NMR']
         self.fname = '.'.join(self.params.get('fname').split('.')[:-1])
-        self.is_em_wave = self.__is_em_wave()
-        self.is_ir = self.__is_ir()
-        self.is_tga = self.__is_tga()
-        self.is_gc = self.__is_gc()
-        self.is_uv_vis = self.__is_uv_vis()
-        self.is_hplc_uv_vis = self.__is_hplc_uv_vis()
-        self.is_xrd = self.__is_xrd()
-        self.is_cyclic_volta = self.__is_cyclic_volta()
-        self.is_cds = self.__is_cds()
+        self.is_em_wave = self._is_em_wave()
+        self.is_ir = self._is_ir()
+        self.is_tga = self._is_tga()
+        self.is_gc = self._is_gc()
+        self.is_uv_vis = self._is_uv_vis()
+        self.is_hplc_uv_vis = self._is_hplc_uv_vis()
+        self.is_xrd = self._is_xrd()
+        self.is_cyclic_volta = self._is_cyclic_volta()
+        self.is_cds = self._is_cds()
         # A free induction decay is an NMR measurement by definition, and
         # self.typ is the literal 'NMR' above. This used to call a predicate
         # testing typ against ten other techniques, which could never match:
         # dead code that read like live dispatch.
         self.non_nmr = False
-        self.ncl = self.__ncl()
-        self.simu_peaks = self.__read_simu_peaks()
+        self.ncl = self._ncl()
+        self.simu_peaks = self._read_simu_peaks()
         self.solv_peaks = []
-        self.__read_solvent()
+        self._read_solvent()
 
-    def __is_em_wave(self):
+    def _is_em_wave(self):
         return self.typ in ['INFRARED', 'RAMAN', 'UVVIS']
 
-    def __is_ir(self):
+    def _is_ir(self):
         return self.typ in ['INFRARED']
 
-    def __is_tga(self):
+    def _is_tga(self):
         return self.typ in ['THERMOGRAVIMETRIC ANALYSIS']
 
-    def __is_gc(self):
+    def _is_gc(self):
         return self.typ in ['GAS CHROMATOGRAPHY']
 
-    def __is_uv_vis(self):
+    def _is_uv_vis(self):
         return self.typ in ['UVVIS']
 
-    def __is_hplc_uv_vis(self):
+    def _is_hplc_uv_vis(self):
         return self.typ in ['HPLC UVVIS']
 
-    def __is_xrd(self):
+    def _is_xrd(self):
         return self.typ in ['X-RAY DIFFRACTION']
 
-    def __is_cyclic_volta(self):
+    def _is_cyclic_volta(self):
         return self.typ in ['CYCLIC VOLTAMMETRY']
 
-    def __is_cds(self):
+    def _is_cds(self):
         return self.typ in ['CIRCULAR DICHROISM SPECTROSCOPY']
 
-    def __ncl(self):
+    def _ncl(self):
         try:
             ncls = self.dic.get('NUC1') or self.dic.get('.OBSERVENUCLEUS')
             if '^1H' in ncls:
@@ -155,13 +155,13 @@ class FidBaseConverter:
             pass
         return '13C'
 
-    def __read_simu_peaks(self):
+    def _read_simu_peaks(self):
         target = self.dic.get('$CSSIMULATIONPEAKS', [])
         if target:
             target = [float(t) for t in target[0].split('\n')]
             return sorted(target)
         return []
 
-    def __read_solvent(self):
+    def _read_solvent(self):
         parse_solvent(self)
 
