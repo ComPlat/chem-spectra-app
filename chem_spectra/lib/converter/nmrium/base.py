@@ -1,6 +1,6 @@
 import json
 import numpy as np
-from chem_spectra.lib.converter.datatable import DatatableModel
+from chem_spectra.lib.converter.datatable import boundary_of, encode_datatable
 from chem_spectra.lib.shared.calc import (  # noqa: E402
     calc_mpy_center, get_curve_endpoint, cal_area_multiplicity
 )
@@ -22,7 +22,6 @@ class NMRiumDataConverter:
         self.params = Params({'integration': {}, 'multiplicity': {}, 'ref_name': '', 'ref_value': '', 'select_x': 0})
         self.file = file
         self.fname = ''
-        self.is_em_wave = False
         self.non_nmr = False
         # An NMRium document is NMR by construction, so the descriptor is
         # known here, as for a FID. Without it this core was the only one the
@@ -60,9 +59,6 @@ class NMRiumDataConverter:
         
         
         self.simu_peaks = []
-        self.is_cyclic_volta = False
-        self.is_sec = False
-        self.is_dsc = False
         self.typ = ''
         self.threshold = 1.0
 
@@ -198,31 +194,10 @@ class NMRiumDataConverter:
         return x_values, y_values
 
     def _find_boundary(self):
-        return {
-            'x': {
-                'max': self.xs.max(),
-                'min': self.xs.min(),
-            },
-            'y': {
-                'max': self.ys.max(),
-                'min': self.ys.min(),
-            },
-        }
+        return boundary_of(self.xs, self.ys)
 
     def _set_datatable(self):
-        y_factor = self.factor and self.factor['y']
-        y_factor = y_factor or 1.0
-        if (self.data_format and self.data_format == '(XY..XY)'):
-            return DatatableModel().encode(
-                self.ys,
-                y_factor,
-                self.xs,
-                True
-            )
-        return DatatableModel().encode(
-            self.ys,
-            y_factor
-        )
+        return encode_datatable(self.xs, self.ys, self.factor, self.data_format)
 
     def _read_multiplicity(self, spectrumData):
         ascii_uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'

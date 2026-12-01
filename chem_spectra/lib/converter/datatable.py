@@ -50,3 +50,23 @@ class DatatableModel:
                     line_x = None
 
         return calculate_ys
+
+
+def boundary_of(xs, ys):
+    """The x and y extremes, as every curve core reports them."""
+    return {
+        'x': {'max': xs.max(), 'min': xs.min()},
+        'y': {'max': ys.max(), 'min': ys.min()},
+    }
+
+
+def encode_datatable(xs, ys, factor, data_format):
+    """The `##XYDATA` / `##XYPOINTS` body for a curve.
+
+    `(XY..XY)` data is written back as points; anything else as compressed
+    `(X++(Y..Y))` rows, scaled by the y factor (1.0 when there is none).
+    """
+    y_factor = (factor and factor['y']) or 1.0
+    if data_format == '(XY..XY)':
+        return DatatableModel().encode(ys, y_factor, xs, True)
+    return DatatableModel().encode(ys, y_factor)

@@ -7,7 +7,7 @@ import numpy as np
 from chem_spectra.lib.converter.jcamp.file_tables import FileTablesMixin
 from chem_spectra.lib.converter.jcamp.peaks import PeaksMixin
 from chem_spectra.lib.converter.jcamp.units import UnitsMixin
-from chem_spectra.lib.converter.datatable import DatatableModel
+from chem_spectra.lib.converter.datatable import boundary_of, encode_datatable
 from chem_spectra.lib.shared.calc import (to_float)
 from chem_spectra.lib.converter.jcamp.data_parse import (
     UnparsableJcampData, refuse_if_point_count_disagrees,
@@ -361,16 +361,7 @@ class JcampCurveConverter(UnitsMixin, PeaksMixin, FileTablesMixin):
         return ys
 
     def _find_boundary(self):
-        return {
-            'x': {
-                'max': self.xs.max(),
-                'min': self.xs.min(),
-            },
-            'y': {
-                'max': self.ys.max(),
-                'min': self.ys.min(),
-            },
-        }
+        return boundary_of(self.xs, self.ys)
 
     def _set_label(self):
         declared = self._declared_units()
@@ -461,19 +452,7 @@ class JcampCurveConverter(UnitsMixin, PeaksMixin, FileTablesMixin):
     SOLVENT_MULTIPLET_HALF_WIDTH_HZ = 75.0
 
     def _set_datatable(self):
-        y_factor = self.factor and self.factor['y']
-        y_factor = y_factor or 1.0
-        if (self.data_format and self.data_format == '(XY..XY)'):
-            return DatatableModel().encode(
-                self.ys,
-                y_factor,
-                self.xs,
-                True
-            )
-        return DatatableModel().encode(
-            self.ys,
-            y_factor
-        )
+        return encode_datatable(self.xs, self.ys, self.factor, self.data_format)
 
 
     #     if self.ncl == '13C' and len(self.mpy_itg_table) == 0 and len(self.mpy_pks_table) == 0:

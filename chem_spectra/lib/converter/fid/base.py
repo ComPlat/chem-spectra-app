@@ -95,15 +95,6 @@ class FidBaseConverter:
         # which reads the descriptor off whatever base it is given.
         self.technique = SPECTRUM_TECHNIQUES['NMR']
         self.fname = '.'.join(self.params.get('fname').split('.')[:-1])
-        self.is_em_wave = self._is_em_wave()
-        self.is_ir = self._is_ir()
-        self.is_tga = self._is_tga()
-        self.is_gc = self._is_gc()
-        self.is_uv_vis = self._is_uv_vis()
-        self.is_hplc_uv_vis = self._is_hplc_uv_vis()
-        self.is_xrd = self._is_xrd()
-        self.is_cyclic_volta = self._is_cyclic_volta()
-        self.is_cds = self._is_cds()
         # A free induction decay is an NMR measurement by definition, and
         # self.typ is the literal 'NMR' above. This used to call a predicate
         # testing typ against ten other techniques, which could never match:
@@ -113,33 +104,6 @@ class FidBaseConverter:
         self.simu_peaks = self._read_simu_peaks()
         self.solv_peaks = []
         self._read_solvent()
-
-    def _is_em_wave(self):
-        return self.typ in ['INFRARED', 'RAMAN', 'UVVIS']
-
-    def _is_ir(self):
-        return self.typ in ['INFRARED']
-
-    def _is_tga(self):
-        return self.typ in ['THERMOGRAVIMETRIC ANALYSIS']
-
-    def _is_gc(self):
-        return self.typ in ['GAS CHROMATOGRAPHY']
-
-    def _is_uv_vis(self):
-        return self.typ in ['UVVIS']
-
-    def _is_hplc_uv_vis(self):
-        return self.typ in ['HPLC UVVIS']
-
-    def _is_xrd(self):
-        return self.typ in ['X-RAY DIFFRACTION']
-
-    def _is_cyclic_volta(self):
-        return self.typ in ['CYCLIC VOLTAMMETRY']
-
-    def _is_cds(self):
-        return self.typ in ['CIRCULAR DICHROISM SPECTROSCOPY']
 
     def _ncl(self):
         try:
