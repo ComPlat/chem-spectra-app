@@ -183,7 +183,7 @@ class BagItModel:
                 filename, marker = sorption_branch(xs, filename)
             curves.append(Curve(
                 xs, y_values, filename, marker=marker,
-                inverted=bool(getattr(composer.core, 'draw_y_inverted', False)),
+                inverted=bool(composer.core.draw_y_inverted),
             ))
             if idx == active_idx:
                 active_composer, active_y_values = composer, y_values

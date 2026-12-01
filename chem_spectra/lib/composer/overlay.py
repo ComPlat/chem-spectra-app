@@ -141,7 +141,7 @@ def _draw_active(ax, composer, y_values, inverted):
     # would otherwise point into its peaks. Restored after, since a caller
     # may keep the composer.
     core = composer.core
-    was_inverted = getattr(core, 'draw_y_inverted', False)
+    was_inverted = core.draw_y_inverted
     if not all(inverted):
         core.draw_y_inverted = False
     try:

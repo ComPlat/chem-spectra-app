@@ -28,6 +28,11 @@ class NMRiumDataConverter:
         # known here, as for a FID. Without it this core was the only one the
         # composer resolved through its `non_nmr` fallback.
         self.technique = SPECTRUM_TECHNIQUES['NMR']
+        # What CurveComposer reads off every core. An NMRium document carries
+        # no transmittance or inversion instruction, and NMR peaks point up.
+        self.transmittance_recorded = False
+        self.draw_y_inverted = False
+        self.peaks_point_down = False
         self.data = None
 
         spectrum_data = self._read_file()
