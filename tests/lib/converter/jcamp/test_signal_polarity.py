@@ -75,7 +75,7 @@ def test_transmittance_leaves_a_trace_that_is_already_transmittance(tmp_path):
 def _peak_count(converter, negative_peaks):
     """Re-run peak picking with one field changed and nothing else."""
     converter.technique = replace(converter.technique, negative_peaks=negative_peaks)
-    return len(converter._JcampCurveConverter__exec_peak_picking_logic())
+    return len(converter._exec_peak_picking_logic())
 
 
 def test_negative_peaks_folds_in_the_inverted_series(tmp_path):
@@ -107,7 +107,7 @@ def test_cds_opt_out_is_load_bearing(tmp_path):
     """Circular dichroism really would gain peaks without the opt-out."""
     converter = _relabelled(DIPPING, 'CIRCULAR DICHROISM SPECTROSCOPY', tmp_path)
     assert converter.technique.negative_peaks is False
-    baseline = len(converter._JcampCurveConverter__exec_peak_picking_logic())
+    baseline = len(converter._exec_peak_picking_logic())
     assert _peak_count(converter, True) > baseline
 
 
@@ -126,5 +126,5 @@ def test_infrared_opt_out_is_redundant_not_load_bearing(tmp_path):
     converter = _relabelled(DIPPING, 'INFRARED SPECTRUM', tmp_path)
     assert converter.technique.negative_peaks is False
     assert converter.technique.peaks_inverted is True
-    baseline = len(converter._JcampCurveConverter__exec_peak_picking_logic())
+    baseline = len(converter._exec_peak_picking_logic())
     assert _peak_count(converter, True) == baseline

@@ -180,7 +180,7 @@ class JcampCurveConverter:
         # `target_idx` now asks this block directly.
         self.target = base.target
         self.dic = base.dic
-        self.data = self.__block_ys(base.data)
+        self.data = self._block_ys(base.data)
         if self.data is None:
             # nmrglue read the file but found no data array. Raising something
             # named lets jcamp2cvp turn it into the same "could not convert"
@@ -199,13 +199,13 @@ class JcampCurveConverter:
         self.solv_peaks = base.solv_peaks
         # - - - - - - - - - - -
         self.fname = base.fname
-        # set by __to_transmittance *this run*, read by __set_label: only a
+        # set by _to_transmittance *this run*, read by _set_label: only a
         # conversion we performed may rename the unit.
         self.converted_to_transmittance = False
         # ...whereas the record says the data *is* transmittance, whoever
         # converted it and whenever. A file we composed earlier already
         # carries it, and recomposing must not throw that away.
-        self.transmittance_recorded = self.__declared_flag('$CSTRANSMITTANCE')
+        self.transmittance_recorded = self._declared_flag('$CSTRANSMITTANCE')
         # A drawing instruction, carried to the composer and written into the
         # composed file as ##$CSINVERTY. It never reaches self.ys: inversion
         # is a viewport concern, and `max(y) - y` on the stored array destroys
@@ -215,7 +215,7 @@ class JcampCurveConverter:
         # Display only, so nothing computed from the data follows it: peak
         # picking, integration and the peak tables all run on self.ys, and
         # whether peaks are maxima or dips is decided by what the y axis
-        # measures (see __peaks_point_down), never by this flag.
+        # measures (see _peaks_point_down), never by this flag.
         #
         # Set by the request *or* by the file's own record. Without the second
         # half the flag is write-only: every pass through this app recomposes,
@@ -223,15 +223,15 @@ class JcampCurveConverter:
         # request is dropped on the next. Overriding works both ways:
         # `invert_y` is None when not sent, and an explicit False clears it.
         requested = base.params.get('invert_y')
-        self.draw_y_inverted = (self.__declared_flag('$CSINVERTY')
+        self.draw_y_inverted = (self._declared_flag('$CSINVERTY')
                                 if requested is None else bool(requested))
-        self.block_count = self.__count_block()
+        self.block_count = self._count_block()
         self.threshold = self.technique.threshold
-        self.obs_freq = self.__set_obs_freq()
-        self.x_unit = self.__set_x_unit()
-        self.ys = self.__read_ys()
-        # after __read_ys, which is where a conversion happens
-        self.peaks_point_down = self.__peaks_point_down()
+        self.obs_freq = self._set_obs_freq()
+        self.x_unit = self._set_x_unit()
+        self.ys = self._read_ys()
+        # after _read_ys, which is where a conversion happens
+        self.peaks_point_down = self._peaks_point_down()
         # The fraction the picker actually used. NOT written to
         # ##$CSTHRESHOLD: that record carries the technique's own value, and
         # its meaning would otherwise depend on a polarity the file does not
@@ -239,15 +239,15 @@ class JcampCurveConverter:
         # and "dips below 93%" for another. react-spectra-editor reads the
         # record only in extrFeaturesMs, for the MS and LC/MS layouts; every
         # other layout computes its own thresRef from the peak table.
-        self.peak_threshold = self.__peak_threshold()
-        self.xs = self.__read_xs(base)
-        self.__check_cylic_volta_shifted_info()
+        self.peak_threshold = self._peak_threshold()
+        self.xs = self._read_xs(base)
+        self._check_cylic_volta_shifted_info()
 
-        self.factor = self.__set_factor(base)
-        self.__set_first_last_xs()
-        self.clear = self.__refresh_solvent()
-        self.boundary = self.__find_boundary()
-        self.label = self.__set_label()
+        self.factor = self._set_factor(base)
+        self._set_first_last_xs()
+        self.clear = self._refresh_solvent()
+        self.boundary = self._find_boundary()
+        self.label = self._set_label()
         self.simu_peaks = base.simu_peaks
         self.auto_peaks = None
         self.edit_peaks = None
@@ -255,13 +255,13 @@ class JcampCurveConverter:
         self.mpy_itg_table = []
         self.mpy_pks_table = []
         self.max_min_peaks_table = []
-        self.datatable = self.__set_datatable()
-        self.__read_peak_from_file()
-        self.__read_integration_from_file()
-        self.__read_multiplicity_from_file()
-        self.__read_voltammetry_data_from_file()
+        self.datatable = self._set_datatable()
+        self._read_peak_from_file()
+        self._read_integration_from_file()
+        self._read_multiplicity_from_file()
+        self._read_voltammetry_data_from_file()
 
-    def __read_user_data_type_mapping(self):
+    def _read_user_data_type_mapping(self):
         user_dt_mapping = self.params.get('user_data_type_mapping')
         if user_dt_mapping == '' or user_dt_mapping is None:
             return ''
@@ -269,7 +269,7 @@ class JcampCurveConverter:
             return json.loads(user_dt_mapping)['datatypes']
 
     @staticmethod
-    def __block_pairs(data):
+    def _block_pairs(data):
         """(x, y) columns if the block holds coordinate pairs, else None.
 
         `(XY..XY)`, XYPOINTS and PEAKTABLE all come back as `(1, N, 2)`. The
@@ -300,7 +300,7 @@ class JcampCurveConverter:
         return None
 
     @classmethod
-    def __block_ys(cls, data):
+    def _block_ys(cls, data):
         """The target block's own y series.
 
         `getdataarray` gives NTUPLES as {'real': [page, ...]}. Read per block
@@ -311,7 +311,7 @@ class JcampCurveConverter:
         if isinstance(data, dict):
             pages = data.get('real') or []
             return pages[0] if len(pages) else None
-        pairs = cls.__block_pairs(data)
+        pairs = cls._block_pairs(data)
         if pairs is not None:
             return pairs[1]
         return data
@@ -334,7 +334,7 @@ class JcampCurveConverter:
     # XUNITS, YUNITS, UNITS, .OBSERVEFREQUENCY, $OFFSET -- now comes from
     # self.target instead.
 
-    def __declared_flag(self, record):
+    def _declared_flag(self, record):
         """Whether the target block declares `record` true.
 
         Asked of the block, not of flat_ldrs(): this app writes these records
@@ -343,7 +343,7 @@ class JcampCurveConverter:
         values = self.target.ldrs(record) if self.target else []
         return any(str(v).strip().lower() == 'true' for v in values)
 
-    def __count_block(self):
+    def _count_block(self):
         count = 1
         try:
             count = int(self.dic['BLOCKS'][0])
@@ -357,16 +357,16 @@ class JcampCurveConverter:
         'only as part of an LC/MS dataset, not on its own'
     )
 
-    def __is_paged_ntuples(self):
+    def _is_paged_ntuples(self):
         """Whether the target block is an NTUPLES table read page by page."""
         target = self.target
         return (target is not None and 'NTUPLES' in target.dataclass
                 and target.has('PAGE'))
 
-    def __read_xs(self, base):  # TBD
-        pairs = self.__block_pairs(base.data)
+    def _read_xs(self, base):  # TBD
+        pairs = self._block_pairs(base.data)
         if pairs is not None:
-            if self.__is_paged_ntuples():
+            if self._is_paged_ntuples():
                 # A paged table whose pages are coordinate lists: an LC-UV
                 # chromatogram, one (XY..XY) trace per wavelength. Read per
                 # block, nmrglue gives the first page as pairs, so an x axis
@@ -384,7 +384,7 @@ class JcampCurveConverter:
         # the Hz->ppm conversion has happened is therefore a property of which
         # reading succeeded, and the final division below must not repeat it.
         #
-        # This used to be arranged by accident: `__set_x_unit` read UNITS[0],
+        # This used to be arranged by accident: `_set_x_unit` read UNITS[0],
         # the FID block's SECONDS, so `x_unit == 'HZ'` was false and the second
         # division was skipped. Reading the target block gives the honest HZ,
         # so the rule is explicit: each reading says whether it converted.
@@ -432,7 +432,7 @@ class JcampCurveConverter:
         # not of every block in the file: a LINK file whose FID is paged says
         # nothing about the spectrum beside it.
         if beg_pt is None or end_pt is None:
-            if self.__is_paged_ntuples():
+            if self._is_paged_ntuples():
                 raise UnconvertibleSpectrum(self.PAGED_NTUPLES_REASON)
             raise UnconvertibleSpectrum(
                 'the x range of this block could not be read from its '
@@ -471,7 +471,7 @@ class JcampCurveConverter:
 
         return x
 
-    def __read_ys(self):
+    def _read_ys(self):
         """Apply the client's processing instructions, and nothing else.
 
         Nothing here is inferred. Until #296's predecessor this method guessed
@@ -485,15 +485,15 @@ class JcampCurveConverter:
             return ys
 
         if self.params.get('transmittance'):
-            ys = self.__to_transmittance(ys)
+            ys = self._to_transmittance(ys)
 
         return ys
 
-    def __declared_units(self):
+    def _declared_units(self):
         """The x and y units the *file* declares for the target block, each
         None when it declares none.
 
-        One reader for both: the transmittance guard and __set_label used to
+        One reader for both: the transmittance guard and _set_label used to
         read them separately, so in a multi-block file the unit the guard
         refused on and the unit the composed file was labelled with could
         disagree.
@@ -503,7 +503,7 @@ class JcampCurveConverter:
         ignores the caller's `axesUnits`: that is a display preference, and
         the guard is about what the data already is.
 
-        Runs before __set_label, which is why the guard cannot read
+        Runs before _set_label, which is why the guard cannot read
         self.label.
         """
         x = self.target.ldr('XUNITS') if self.target else None
@@ -520,7 +520,7 @@ class JcampCurveConverter:
             pass
         return {'x': x, 'y': y}
 
-    def __peaks_point_down(self):
+    def _peaks_point_down(self):
         """Whether the bands of interest are dips in the stored trace.
 
         The quantity decides it, not the technique. `peaks_inverted` is set
@@ -550,7 +550,7 @@ class JcampCurveConverter:
         """
         if self.converted_to_transmittance or self.transmittance_recorded:
             return True
-        declared = self.__declared_units()['y']
+        declared = self._declared_units()['y']
         if absorbance_scale(declared) is not None:
             # every unit with a known absorbance scale, not only the
             # unscaled spellings: an infrared trace in mAU is absorbance
@@ -558,7 +558,7 @@ class JcampCurveConverter:
             return False
         return self.technique.peaks_inverted
 
-    def __peak_threshold(self):
+    def _peak_threshold(self):
         """`technique.threshold` is a fraction of the maximum, read against
         the technique's own polarity: 0.93 for infrared means "dips below
         93% of the maximum", 0.05 for UV/VIS means "maxima above 5% of it".
@@ -590,7 +590,7 @@ class JcampCurveConverter:
             # back -- and re-picked on `clear`, on a shift `delta`, or with no
             # stored auto table -- fell to the linear mirror below and picked
             # different peaks on identical data.
-            absorbance = self.__absorbance_extremes()
+            absorbance = self._absorbance_extremes()
             if absorbance is not None:
                 a_min, a_max = absorbance
                 return round(float(10.0 ** (a_min - self.threshold * a_max)), 6)
@@ -599,7 +599,7 @@ class JcampCurveConverter:
         # point.
         return round(1.0 - self.threshold, 6)
 
-    def __absorbance_extremes(self):
+    def _absorbance_extremes(self):
         """(A_min, A_max) recovered from the %T trace, or None.
 
         Exact on a trace this app converted, since T = 100 * 10**(-A) was
@@ -615,7 +615,7 @@ class JcampCurveConverter:
             return None
         return -np.log10(t_max / 100.0), -np.log10(t_min / 100.0)
 
-    def __to_transmittance(self, ys):
+    def _to_transmittance(self, ys):
         """T = 10**(-A). Refuses rather than returning a ruined spectrum.
 
         The conversion is only meaningful for real absorbance, which runs
@@ -639,7 +639,7 @@ class JcampCurveConverter:
         # the same rule the peak polarity follows. Checked before the
         # integrals: there is no point telling someone to remove integrals
         # from a file that will be refused whatever they do.
-        declared = self.__declared_units()['y']
+        declared = self._declared_units()['y']
         if is_transmittance_unit(declared):
             # What the file says outranks what its shape suggests: this is a
             # fact, where the median test below is an inference.
@@ -679,7 +679,7 @@ class JcampCurveConverter:
                 'absorption through a sample, and the file declares no '
                 'absorbance unit'
             )
-        if self.__carries_integrals():
+        if self._carries_integrals():
             # An area under absorbance is proportional to concentration; the
             # same region of the %T trace has no such meaning, and %T is not
             # linear in A, so the areas cannot be carried across either.
@@ -693,7 +693,7 @@ class JcampCurveConverter:
             # chromatogram is judged as the 0.1 absorbance it declares
             # rather than refused for "y values up to 100".
             ys = np.asarray(ys, dtype=float) * scale
-        ys = self.__refuse_unless_absorbance(ys)
+        ys = self._refuse_unless_absorbance(ys)
         y_max = float(np.max(ys))
 
         if scale is None and float(np.median(ys)) >= 0.5 * y_max:
@@ -712,7 +712,7 @@ class JcampCurveConverter:
         # I_T/I_0, beside REFLECTANCE, ABSORBANCE, KUBELKA-MUNK and ARBITRARY
         # UNITS. A strict reader will not recognise it as transmittance, and
         # one that maps it to TRANSMITTANCE sees values 100x too large.
-        transmittance = self.__to_percent(ys)
+        transmittance = self._to_percent(ys)
 
         self.converted_to_transmittance = True
         self.transmittance_recorded = True
@@ -722,7 +722,7 @@ class JcampCurveConverter:
         return transmittance
 
     @staticmethod
-    def __refuse_unless_absorbance(values, what=None):
+    def _refuse_unless_absorbance(values, what=None):
         """The range checks both the trace and the peak table need.
 
         Every refusal names what is wrong with the *input*, so the reason
@@ -757,11 +757,11 @@ class JcampCurveConverter:
         return values
 
     @classmethod
-    def __to_percent(cls, values, what=None):
+    def _to_percent(cls, values, what=None):
         """Guarded conversion. The finiteness check on the result is a
         backstop for anything the input checks do not anticipate."""
         where = f'{what}: ' if what else ''
-        values = cls.__refuse_unless_absorbance(values, what)
+        values = cls._refuse_unless_absorbance(values, what)
         converted = absorbance_to_percent_transmittance(values)
         if converted.size and not np.isfinite(converted).all():
             raise UnconvertibleSpectrum(
@@ -770,7 +770,7 @@ class JcampCurveConverter:
             )
         return converted
 
-    def __carries_integrals(self):
+    def _carries_integrals(self):
         """Integrals the composed file would carry.
 
         Not "present anywhere": a request that clears the table clears it.
@@ -794,7 +794,7 @@ class JcampCurveConverter:
         because that is where the composer reads `edited` and
         `originStack` from -- `gen_mpy_integ_info` included.
         """
-        cleared = self.__table_is_cleared(
+        cleared = self._table_is_cleared(
             self.params.get('integration') or {})
         for param, record in (('integration', '$OBSERVEDINTEGRALS'),
                               ('multiplicity', '$OBSERVEDMULTIPLETS')):
@@ -807,12 +807,12 @@ class JcampCurveConverter:
                 return True
             if cleared:
                 continue
-            if self.__record_has_rows(record):
+            if self._record_has_rows(record):
                 return True
         return False
 
     @staticmethod
-    def __table_is_cleared(sent):
+    def _table_is_cleared(sent):
         """Whether the request is removing the table, by either spelling.
 
         The composer treats two shapes as "write nothing"
@@ -828,7 +828,7 @@ class JcampCurveConverter:
             return True
         return 'stack' in sent and 'originStack' in sent
 
-    def __record_has_rows(self, record):
+    def _record_has_rows(self, record):
         """Whether a peak-table record holds any data rows.
 
         By shape, not by position. `$OBSERVEDINTEGRALS` opens with an
@@ -846,7 +846,7 @@ class JcampCurveConverter:
                     return True
         return False
 
-    def __find_boundary(self):
+    def _find_boundary(self):
         return {
             'x': {
                 'max': self.xs.max(),
@@ -858,8 +858,8 @@ class JcampCurveConverter:
             },
         }
 
-    def __set_label(self):
-        declared = self.__declared_units()
+    def _set_label(self):
+        declared = self._declared_units()
         x, y = declared['x'] or 'PPM', declared['y'] or 'ARBITRARY'
         target = {
             'x': 'PPM' if x.upper() == 'HZ' else x,
@@ -893,7 +893,7 @@ class JcampCurveConverter:
 
         return target
 
-    def __set_obs_freq(self):
+    def _set_obs_freq(self):
         obs_freq = None
         try:
             obs_freq = float(self.target.ldr('.OBSERVEFREQUENCY'))
@@ -910,7 +910,7 @@ class JcampCurveConverter:
 
         return obs_freq
 
-    def __set_factor(self, base):
+    def _set_factor(self, base):
         factor = {
             'x': 1.0,
             'y': 1.0,
@@ -939,7 +939,7 @@ class JcampCurveConverter:
 
         return factor
 
-    def __set_x_unit(self):
+    def _set_x_unit(self):
         x_unit = None
         
         if 'axesUnits' in self.params and self.params['axesUnits'] is not None:
@@ -954,7 +954,7 @@ class JcampCurveConverter:
             # bearing -- it stopped the Hz->ppm division below from running a
             # second time after FIRST/LAST were already divided by the observe
             # frequency. Reading the target block gives the honest HZ, so the
-            # single-conversion rule is now enforced by __read_xs tracking
+            # single-conversion rule is now enforced by _read_xs tracking
             # whether it has already converted, rather than by this being wrong.
             array_unit = self.target.ldr('UNITS').split(',')
             x_unit = (array_unit[0].upper()).strip()
@@ -969,7 +969,7 @@ class JcampCurveConverter:
 
         return x_unit
 
-    def __peak_table(self, key, position):
+    def _peak_table(self, key, position):
         """The `position`-th block carrying `key`, in file order.
 
         The composer writes the edit table before the auto one, so the two are
@@ -987,14 +987,14 @@ class JcampCurveConverter:
             return None
         return blocks[position].ldr(key)
 
-    def __read_auto_peaks(self):
+    def _read_auto_peaks(self):
         if self.params['clear'] or self.clear:
             return
 
         try:  # legacy
             auto_x = []
             auto_y = []
-            pas = self.__peak_table('PEAKASSIGNMENTS', 0).split('\n')[1:]
+            pas = self._peak_table('PEAKASSIGNMENTS', 0).split('\n')[1:]
             for pa in pas:
                 info = pa.replace('(', '').replace(')', '') \
                             .replace(' ', '').split(',')
@@ -1010,7 +1010,7 @@ class JcampCurveConverter:
             if self.auto_peaks is None:
                 auto_x = []
                 auto_y = []
-                pas = self.__peak_table('PEAKTABLE', 1).split('\n')[1:]
+                pas = self._peak_table('PEAKTABLE', 1).split('\n')[1:]
                 for pa in pas:
                     info = pa.replace(' ', '').split(',')
                     auto_x.append(float(info[0]))
@@ -1021,14 +1021,14 @@ class JcampCurveConverter:
         except (AttributeError, IndexError, ValueError):
             pass
 
-    def __read_edit_peaks(self):
+    def _read_edit_peaks(self):
         if self.params['clear'] or self.clear:
             return
 
         try:  # legacy
             edit_x = []
             edit_y = []
-            pas = self.__peak_table('PEAKASSIGNMENTS', 1).split('\n')[1:]
+            pas = self._peak_table('PEAKASSIGNMENTS', 1).split('\n')[1:]
             for pa in pas:
                 info = pa.replace('(', '').replace(')', '') \
                             .replace(' ', '').split(',')
@@ -1044,7 +1044,7 @@ class JcampCurveConverter:
             if self.edit_peaks is None:
                 edit_x = []
                 edit_y = []
-                pas = self.__peak_table('PEAKTABLE', 0).split('\n')[1:]
+                pas = self._peak_table('PEAKTABLE', 0).split('\n')[1:]
                 for pa in pas:
                     info = pa.replace(' ', '').split(',')
                     edit_x.append(float(info[0]))
@@ -1055,7 +1055,7 @@ class JcampCurveConverter:
         except (AttributeError, IndexError, ValueError):
             pass
 
-    def __parse_edit(self):
+    def _parse_edit(self):
         peaks_str = self.params['peaks_str']
         if not peaks_str:
             self.edit_peaks = {'x': [], 'y': []}
@@ -1068,8 +1068,8 @@ class JcampCurveConverter:
             edit_y.append(float(info[1]))
         self.edit_peaks = {'x': edit_x, 'y': edit_y}
 
-    def __exec_peak_picking_logic(self, refresh_solvent=False):
-        # Polarity comes from what the y axis measures (__peaks_point_down)
+    def _exec_peak_picking_logic(self, refresh_solvent=False):
+        # Polarity comes from what the y axis measures (_peaks_point_down)
         # and, for the second pass, from `negative_peaks`. Never from
         # draw_y_inverted: invert_y is a viewport flip and the picker sees
         # the data as stored.
@@ -1099,7 +1099,7 @@ class JcampCurveConverter:
     # depends on the spectrometer.
     SOLVENT_MULTIPLET_HALF_WIDTH_HZ = 75.0
 
-    def __reference_window(self):
+    def _reference_window(self):
         """Which of `solv_peaks` holds the solvent signal used as reference.
 
         A solvent with two signals (acetone-d6 and acetonitrile-d3 in 13C)
@@ -1123,7 +1123,7 @@ class JcampCurveConverter:
         return min(range(len(centers)),
                    key=lambda i: abs(centers[i] - reference))
 
-    def __filter_solvent_peaks(self, peaks):
+    def _filter_solvent_peaks(self, peaks):
         """Collapse the reference solvent multiplet to its strongest peak,
         and drop the solvent's other signals.
 
@@ -1141,7 +1141,7 @@ class JcampCurveConverter:
         """
         if not self.solv_peaks:
             return peaks
-        reference_window = self.__reference_window()
+        reference_window = self._reference_window()
         obs_freq = getattr(self, 'obs_freq', None)
         half_width = (self.SOLVENT_MULTIPLET_HALF_WIDTH_HZ / obs_freq
                       if obs_freq else None)
@@ -1181,8 +1181,8 @@ class JcampCurveConverter:
         filtered_peaks.sort(key=lambda d: d['y'], reverse=True)
         return filtered_peaks
 
-    def __run_auto_pick_peak(self):
-        peak_idxs = self.__exec_peak_picking_logic()
+    def _run_auto_pick_peak(self):
+        peak_idxs = self._exec_peak_picking_logic()
         auto_peaks = [{'x': self.xs[idx], 'y': self.ys[idx]} for idx in peak_idxs]
         auto_peaks.sort(key=lambda d: d['y'], reverse=True)
 
@@ -1193,7 +1193,7 @@ class JcampCurveConverter:
             simu_length = len(self.simu_peaks)
             simu_length = simu_length if simu_length > 1 else 50
             auto_peaks = auto_peaks[:200]
-            auto_peaks = self.__filter_solvent_peaks(auto_peaks)
+            auto_peaks = self._filter_solvent_peaks(auto_peaks)
             # as - 26.90 (range: 26.80 - 26.95)
             # bs, cs - 207.1 (207.0-207.2) + 30.9 (30.8 - 31.0)
             # ds, es, fs, gs - 60.4 (60.3 - 60.5) + 14.2 (14.1 - 14.3) + 21.1 (20.9 - 21.2) + 171.3 (171.2-171.4)
@@ -1235,7 +1235,7 @@ class JcampCurveConverter:
             auto_peaks = auto_peaks[:100]
         elif self.ncl == '1H':
             auto_peaks = auto_peaks[:100]
-            auto_peaks = self.__filter_solvent_peaks(auto_peaks)
+            auto_peaks = self._filter_solvent_peaks(auto_peaks)
             edit_x = [peak['x'] for peak in auto_peaks]
             edit_y = [peak['y'] for peak in auto_peaks]
             self.edit_peaks = {'x': edit_x, 'y': edit_y}
@@ -1246,7 +1246,7 @@ class JcampCurveConverter:
         auto_y = [peak['y'] for peak in auto_peaks]
         self.auto_peaks = {'x': auto_x, 'y': auto_y}
 
-    def __set_datatable(self):
+    def _set_datatable(self):
         y_factor = self.factor and self.factor['y']
         y_factor = y_factor or 1.0
         if (self.data_format and self.data_format == '(XY..XY)'):
@@ -1261,9 +1261,9 @@ class JcampCurveConverter:
             y_factor
         )
 
-    def __read_peak_from_file(self):
-        self.__read_auto_peaks()
-        self.__read_edit_peaks()
+    def _read_peak_from_file(self):
+        self._read_auto_peaks()
+        self._read_edit_peaks()
         if self.converted_to_transmittance:
             # Every peak read so far was picked on the absorbance trace. The
             # automatic ones are re-picked, because an absorbance band and a
@@ -1271,9 +1271,9 @@ class JcampCurveConverter:
             # position as well as scale.
             self.auto_peaks = None
         if not self.auto_peaks or not self.params['delta'] == 0.0:
-            self.__run_auto_pick_peak()
+            self._run_auto_pick_peak()
         if self.params['peaks_str'] is not None:
-            self.__parse_edit()
+            self._parse_edit()
         if self.converted_to_transmittance:
             # Edited peaks are the user's choice, so they keep their x and
             # only change units -- whether they came from the file or from
@@ -1282,9 +1282,9 @@ class JcampCurveConverter:
             # survives: converting a stored table the request is about to
             # replace could refuse the whole conversion over numbers that
             # were on their way out.
-            self.edit_peaks = self.__peaks_to_transmittance(self.edit_peaks)
+            self.edit_peaks = self._peaks_to_transmittance(self.edit_peaks)
 
-    def __peaks_to_transmittance(self, peaks):
+    def _peaks_to_transmittance(self, peaks):
         """The same guards the trace gets. A stored table that is not
         absorbance -- y = -400, or 75 -- became inf or 1e-73 and was written
         into ##PEAKTABLE as a coordinate."""
@@ -1294,10 +1294,10 @@ class JcampCurveConverter:
         values = [y * scale for y in peaks['y']]
         return {
             'x': peaks['x'],
-            'y': self.__to_percent(values, 'the stored peak table').tolist(),
+            'y': self._to_percent(values, 'the stored peak table').tolist(),
         }
 
-    def __read_voltammetry_data_from_file(self):
+    def _read_voltammetry_data_from_file(self):
         target = self.dic.get('$CSCYCLICVOLTAMMETRYDATA')
         if target:
             target = target[0].split('\n')
@@ -1320,12 +1320,12 @@ class JcampCurveConverter:
     # MestReNova carry a header on all three records and ChemSpectra's own
     # on integrals only, so a Mnova multiplet header reached the composer as
     # a row and failed there as float('X').
-    def __read_integration_from_file(self):
+    def _read_integration_from_file(self):
         target = self.dic.get('$OBSERVEDINTEGRALS')
         if target:
             self.itg_table = [peak_table_rows(target[0]), '\n']
 
-    def __read_multiplicity_from_file(self):
+    def _read_multiplicity_from_file(self):
         target1 = self.dic.get('$OBSERVEDMULTIPLETS')
         if target1:
             self.mpy_itg_table = [peak_table_rows(target1[0]), '\n']
@@ -1364,7 +1364,7 @@ class JcampCurveConverter:
     #     if str_mpy_pks:
     #         self.mpy_pks_table = [str_mpy_pks]
 
-    def __refresh_solvent(self):
+    def _refresh_solvent(self):
         if self.ncl == '13C':
             ref_name = (
                 self.params['ref_name'] or
@@ -1373,7 +1373,7 @@ class JcampCurveConverter:
             if ref_name and ref_name != '- - -':
                 return
             # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-            peak_idxs = self.__exec_peak_picking_logic(refresh_solvent=True)[:100]  # noqa: E501
+            peak_idxs = self._exec_peak_picking_logic(refresh_solvent=True)[:100]  # noqa: E501
             auto_peaks = [{'x': self.xs[idx], 'y': self.ys[idx], 'idx': idx} for idx in peak_idxs]  # noqa: E501
             auto_peaks.sort(key=lambda d: d['y'], reverse=True)
             # is acetone
@@ -1407,11 +1407,11 @@ class JcampCurveConverter:
 
         return False  # self.clear
 
-    def __set_first_last_xs(self):
+    def _set_first_last_xs(self):
         self.first_x = self.xs[0]
         self.last_x = self.xs[-1]
 
-    def __check_cylic_volta_shifted_info(self):
+    def _check_cylic_volta_shifted_info(self):
         if not self.technique.cyclic_voltammetry:
             return
         
