@@ -7,7 +7,7 @@ were dropped with no message.
 
 The cause is one line. `find_dir` (`model/transformer.py`) returns the first
 directory containing `bagit.txt` and stops, and `to_composer` hands that single
-directory to `BagItBaseConverter`.
+directory to `BagItModel`.
 
 Processing both was the wrong fix. The reporter said so in the issue: *"two
 bagits are normally different Datasets"*, and *"ELN needs to send feedback /

@@ -1,4 +1,4 @@
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter as BagItConveter
+from chem_spectra.model.bagit import BagItModel as BagItConveter
 import tempfile
 import zipfile
 import mimetypes

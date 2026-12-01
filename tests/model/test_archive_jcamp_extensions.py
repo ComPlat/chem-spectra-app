@@ -13,7 +13,7 @@ import pytest
 from werkzeug.datastructures import FileStorage
 
 from chem_spectra.controller.helper.file_container import FileContainer
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 from chem_spectra.lib.converter.share import is_jcamp_filename
 from chem_spectra.model.transformer import TransformerModel
 
@@ -38,7 +38,7 @@ def test_a_bagit_reads_every_jcamp_spelling(tmp_path):
     (data / 'table_02.jdx').rename(data / 'table_02.dx')
     (data / 'table_03.jdx').rename(data / 'table_03.jcamp')
 
-    converter = BagItBaseConverter(str(tmp_path))
+    converter = BagItModel(str(tmp_path))
 
     assert converter.archive_entry_stems == ['table_01', 'table_02', 'table_03']
     assert len(converter.data) == 3
@@ -61,7 +61,7 @@ def test_a_plain_zip_without_any_jdx_is_recognised():
     converter, composer, _ = TransformerModel(
         file, params={'fname': 'spectra.zip', 'ext': 'zip'}).zip2cvp()
 
-    assert isinstance(converter, BagItBaseConverter)
+    assert isinstance(converter, BagItModel)
     assert composer is converter
     # notes.txt is not a JCAMP name, whatever it holds
     assert converter.archive_entry_stems == ['ir', 'uvvis']

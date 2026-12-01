@@ -15,7 +15,7 @@ from chem_spectra.controller.helper.lcms_response import (
 )
 
 from chem_spectra.model.transformer import TransformerModel as TraModel
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 from chem_spectra.lib.composer.lcms_converter_app import LCMSConverterAppComposer
 
 
@@ -48,7 +48,7 @@ def zip_jcamp_n_img():
             'format this service does not support, or it may carry no '
             'data table.')
 
-    if isinstance(cmpsr, BagItBaseConverter):
+    if isinstance(cmpsr, BagItModel):
         # Flat zip at root (no curve_N/ folders) so ELN keeps one attachment group.
         list_jcamps, list_images, list_csv, combined_image = cmpsr.data, cmpsr.images, cmpsr.list_csv, cmpsr.combined_image
         dst_list = []
@@ -153,7 +153,7 @@ def _model_of_upload():
 def _zip_answer(file, result, members):
     """`result` in a zip: one file, or, for a BagIt archive, each member's
     output from `members(archive)`, named by the archive's entries."""
-    if isinstance(result, BagItBaseConverter):
+    if isinstance(result, BagItModel):
         memory = to_zip_flat_bagit_response(
             [[member] for member in members(result)],
             getattr(file, 'name', None) or 'spectrum',

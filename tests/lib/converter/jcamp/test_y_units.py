@@ -723,7 +723,7 @@ def _bagit_overlay_ylim(tmp_path, invert, saved_figures):
     The archive's combined image is saved after every member's own, so it
     is the last figure saved."""
     import zipfile
-    from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+    from chem_spectra.model.bagit import BagItModel
 
     with zipfile.ZipFile(
             './tests/fixtures/source/bagit/cv/File053_BagIt.zip') as archive:
@@ -732,7 +732,7 @@ def _bagit_overlay_ylim(tmp_path, invert, saved_figures):
         member = tmp_path / 'data' / name
         member.write_bytes(_with_inversion_record(member.read_bytes()))
 
-    BagItBaseConverter(str(tmp_path))
+    BagItModel(str(tmp_path))
     return saved_figures[-1].axes[0].get_ylim()
 
 

@@ -77,7 +77,7 @@ def test_an_archive_refuses_transmittance_before_converting_anything(
     refusal can come then -- not after every other member was converted and
     rendered.
     """
-    import chem_spectra.lib.converter.bagit.base as bagit_base
+    import chem_spectra.model.bagit as bagit_base
 
     bag = tmp_path / 'bag'
     data = bag / 'data'
@@ -98,5 +98,5 @@ def test_an_archive_refuses_transmittance_before_converting_anything(
 
     monkeypatch.setattr(bagit_base, 'CurveComposer', spy)
     with pytest.raises(UnconvertibleSpectrum, match='LC/MS dataset'):
-        bagit_base.BagItBaseConverter(str(bag), params={'transmittance': True})
+        bagit_base.BagItModel(str(bag), params={'transmittance': True})
     assert composed == []

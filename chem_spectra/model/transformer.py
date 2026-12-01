@@ -17,10 +17,10 @@ from chem_spectra.lib.converter.cdf.base import CdfBaseConverter
 from chem_spectra.lib.converter.cdf.ms import CdfMSConverter
 from chem_spectra.lib.converter.fid.base import FidBaseConverter
 from chem_spectra.lib.converter.fid.bruker import FidHasBruckerProcessed
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 from chem_spectra.lib.converter.jcamp.curve import UnconvertibleSpectrum
 from chem_spectra.lib.converter.share import is_jcamp_filename
-from chem_spectra.lib.converter.bagit.lcms_builder import build_lcms_composer
+from chem_spectra.model.lcms_builder import build_lcms_composer
 from chem_spectra.lib.converter.msconvert import MSConverter
 from chem_spectra.lib.composer.curve import (
     CurveComposer,
@@ -188,7 +188,7 @@ class TransformerModel:
         cmpsr, _ = self.to_composer()
         if not cmpsr:
             return False
-        if isinstance(cmpsr, BagItBaseConverter):
+        if isinstance(cmpsr, BagItModel):
             return cmpsr
         return cmpsr.tf_jcamp()
 
@@ -196,7 +196,7 @@ class TransformerModel:
         cmpsr, _ = self.to_composer()
         if not cmpsr:
             return False
-        if isinstance(cmpsr, BagItBaseConverter):
+        if isinstance(cmpsr, BagItModel):
             return cmpsr
         return cmpsr.tf_img()
 
@@ -210,7 +210,7 @@ class TransformerModel:
         as the image slot, as callers expect. Not for a list of composers."""
         if not cmpsr:
             return False, False, False
-        if isinstance(cmpsr, BagItBaseConverter):
+        if isinstance(cmpsr, BagItModel):
             return False, cmpsr, False
         return cmpsr.tf_jcamp(), cmpsr.tf_img(), cmpsr.tf_csv()
 
@@ -309,12 +309,12 @@ class TransformerModel:
 
             is_bagit = search_bag_it_file(td)
             if is_bagit:
-                bagcv = BagItBaseConverter(is_bagit, self.params, self.file.name)
+                bagcv = BagItModel(is_bagit, self.params, self.file.name)
                 return bagcv, bagcv, False
 
             jdx_dir = search_jdx_dir(td)
             if jdx_dir:
-                bagcv = BagItBaseConverter(jdx_dir, self.params, self.file.name)
+                bagcv = BagItModel(jdx_dir, self.params, self.file.name)
                 return bagcv, bagcv, False
 
         return False, False, False
