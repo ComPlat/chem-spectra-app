@@ -484,18 +484,6 @@ def _extract_uvvis_from_peak_content(content: str, target_wavelength=None):  # n
     return xs, ys, edit_peaks, integrations, wl_key
 
 
-def _pick_jdx_path(paths: list[str], primary_token: str, fallback_token: str | None = None) -> str | None:
-    lowered = [(p, os.path.basename(p).lower()) for p in paths]
-    for p, name in lowered:
-        if primary_token in name:
-            return p
-    if fallback_token:
-        for p, name in lowered:
-            if fallback_token in name:
-                return p
-    return None
-
-
 def _header_from_content(content: str, limit: int = 200) -> dict[str, str]:
     header: dict[str, str] = {}
     for line in content.splitlines()[:limit]:
@@ -666,32 +654,33 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
     ms_threshold_from_param = _as_float(normalized_params.get("thres"))
     selected_ms_peaks = _extract_ms_peaks_from_param(mz_page_data)
 
-    peak_path = _pick_jdx_path(paths, "uvvis.peak", "peak.jdx")
-    mz_path = _pick_jdx_path(paths, "_mz", "mz")
+    # Chosen by content, not by name. The paths are temporary copies named
+    # `tmp` + eight random characters + the upload's name, and a name match
+    # on "mz" took a TIC for the mass spectrum whenever those characters, or
+    # the upload's own name, held "mz" -- and drew the TIC as one.
+    peak_path = None
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as handle:
+                content = handle.read()
+            if "CHEMSPECTRA UVVIS PEAK TABLE" in content:
+                peak_path = path
+                break
+        except Exception:
+            continue
 
-    if not peak_path:
-        for path in paths:
-            try:
-                with open(path, encoding="utf-8", errors="ignore") as handle:
-                    content = handle.read()
-                if "CHEMSPECTRA UVVIS PEAK TABLE" in content:
-                    peak_path = path
-                    break
-            except Exception:
-                continue
-
-    if not mz_path:
-        for path in paths:
-            if path == peak_path:
-                continue
-            try:
-                with open(path, encoding="utf-8", errors="ignore") as handle:
-                    content = handle.read()
-                kind = _classify_lcms_content(content)
-                if kind == "mz" and not mz_path:
-                    mz_path = path
-            except Exception:
-                continue
+    mz_path = None
+    for path in paths:
+        if path == peak_path:
+            continue
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as handle:
+                content = handle.read()
+            if _classify_lcms_content(content) == "mz":
+                mz_path = path
+                break
+        except Exception:
+            continue
 
     uvvis_data = None
     uvvis_label = None
