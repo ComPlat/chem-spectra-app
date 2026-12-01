@@ -96,7 +96,7 @@ def test_find_dirs_returns_every_match_not_the_first():
     symptom."""
     import os
     import tempfile
-    from chem_spectra.model.transformer import find_dirs, find_dir
+    from chem_spectra.model.upload_routing import find_dirs, find_dir
 
     with tempfile.TemporaryDirectory() as root:
         for name in ('alpha', 'beta'):
