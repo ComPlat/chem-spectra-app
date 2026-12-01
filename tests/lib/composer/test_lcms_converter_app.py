@@ -194,15 +194,15 @@ def test_init_prebakes_uvvis_despite_non_uvvis_peak_sibling(uvvis_tmp, mass_tic_
 
 
 def test_preview_pipeline_can_now_extract_uvvis(uvvis_tmp):
-    from chem_spectra.lib.external.chemotion_converter_lcms import (
-        _extract_uvvis_from_peak_content,
+    from chem_spectra.lib.lcms.parse import (
+        extract_uvvis_from_peak_content,
     )
 
     composer = LCMSConverterAppComposer([uvvis_tmp], None, None)
     with open(composer.data[1].name, encoding="utf-8", errors="ignore") as h:
         content = h.read()
 
-    result = _extract_uvvis_from_peak_content(content)
+    result = extract_uvvis_from_peak_content(content)
     assert result is not None
     xs, ys, _edit_peaks, _integrations, _wl = result
     assert len(xs) > 0 and len(ys) > 0
