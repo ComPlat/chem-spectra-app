@@ -12,7 +12,7 @@ import json
 import numpy as np
 import pytest
 
-from chem_spectra.controller.helper.share import parse_float, parse_int
+from chem_spectra.controller.helper.params import parse_float, parse_int
 from chem_spectra.lib.converter.fid.bruker import search_brucker_processed
 from chem_spectra.lib.converter.share import parse_params
 from chem_spectra.lib.shared.calc import to_float

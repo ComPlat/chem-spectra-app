@@ -8,7 +8,7 @@ from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.controller.helper.refusal import (
     request_too_large_reason, uploaded_file,
 )
-from chem_spectra.controller.helper.share import parse_array_to_dict_xys
+from chem_spectra.controller.helper.params import parse_array_to_dict_xys
 
 from chem_spectra.lib.converter.msconvert import MSConversionFailed
 from chem_spectra.lib.converter.share import UnconvertibleSpectrum
