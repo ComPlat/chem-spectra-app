@@ -483,11 +483,26 @@ class TransformerModel:
             if jbcv.typ == 'MS':
                 mscv = JcampMSConverter(jbcv)
                 mscp = MSComposer(mscv)
-                plt.plot(mscp.core.xs, mscp.core.ys, label=filename)
+                # The scan the spectrum's own image shows, drawn as sticks
+                # as that image draws it: a line through centroided peaks
+                # would draw signal between them. Each scan is scaled to its
+                # strongest peak (relative abundance, %), the quantity the
+                # MS image's axis names; raw counts differ between
+                # instruments by orders of magnitude.
+                scan = mscv.spectra[(mscv.edit_scan or mscv.auto_scan) - 1]
+                ms_xs, ms_ys = scan[:, 0], scan[:, 1]
+                if len(ms_ys) and np.max(ms_ys) > 0:
+                    ms_ys = 100.0 * ms_ys / np.max(ms_ys)
+                # the next colour of the cycle the curves take theirs from
+                color = plt.gca()._get_lines.get_next_color()
+                plt.vlines(ms_xs, 0, ms_ys, colors=color, label=filename)
+                if not xlabel:
+                    # the MS image's own labels, unless a curve gives some
+                    xlabel, ylabel = 'X (m/z)', 'Y (Relative Abundance)'
                 plotted_any = True
                 inverted.append(False)
-                if len(mscp.core.xs):
-                    x_ranges.append((np.min(mscp.core.xs), np.max(mscp.core.xs)))
+                if len(ms_xs):
+                    x_ranges.append((np.min(ms_xs), np.max(ms_xs)))
                     x_reversed.append(mscp._technique().x_reversed)
             else:
                 try:

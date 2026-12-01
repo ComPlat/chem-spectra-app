@@ -58,7 +58,7 @@ COMBINE_SETS = {
     'ir': ['IR.dx', 'edit/edit_IR.dx', 'auto/auto_IR.dx'],
     'xrd': ['xrd/Test_data_op_001_XRD.jdx', 'xrd/Test_data_op_002_XRD.jdx'],
     'cv': ['cyclicvoltammetry/RCV_LSH-R444_full+Fc.jdx', 'CHI-224_10.jdx'],
-    'ms': ['MS.dx', 'ms/ms_v6.dx'],
+    'ms': ['ms/ms_v6.dx', 'ms/svs813f1.jdx', 'ms/MS_ESI.jdx'],
 }
 
 

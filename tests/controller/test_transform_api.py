@@ -151,3 +151,25 @@ def test_image(client):
 
     assert response.status_code == 200
     assert response.mimetype == 'image/png'
+
+
+def test_combine_images_of_mass_spectra(client):
+    """MS spectra overlay as sticks on a relative scale. The overlay read
+    `xs` and `ys` from the MS converter, which has neither, and answered 500
+    for any MS file in the set."""
+    names = ['ms_v6.dx', 'svs813f1.jdx', 'MS_ESI.jdx']
+    files = []
+    for name in names:
+        with open(target_dir + source_dir + 'ms/' + name, 'rb') as f:
+            files.append((io.BytesIO(f.read()), name))
+    response = client.post(
+        '/combine_images',
+        content_type='multipart/form-data',
+        data={'files[]': files, 'list_file_names[]': names},
+    )
+
+    assert response.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+        members = archive.namelist()
+        assert len(members) == 1
+        assert archive.read(members[0]).startswith(b'\x89PNG')
