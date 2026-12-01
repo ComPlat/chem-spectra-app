@@ -137,7 +137,7 @@ class PeaksMixin:
         return blocks[position].ldr(key)
 
     def _read_auto_peaks(self):
-        if self.params['clear'] or self.clear:
+        if self.params.clear or self.clear:
             return
 
         try:  # legacy
@@ -171,7 +171,7 @@ class PeaksMixin:
             pass
 
     def _read_edit_peaks(self):
-        if self.params['clear'] or self.clear:
+        if self.params.clear or self.clear:
             return
 
         try:  # legacy
@@ -205,7 +205,7 @@ class PeaksMixin:
             pass
 
     def _parse_edit(self):
-        peaks_str = self.params['peaks_str']
+        peaks_str = self.params.peaks_str
         if not peaks_str:
             self.edit_peaks = {'x': [], 'y': []}
             return
@@ -398,9 +398,9 @@ class PeaksMixin:
             # %T dip are not at the same place; the old table is wrong in
             # position as well as scale.
             self.auto_peaks = None
-        if not self.auto_peaks or not self.params['delta'] == 0.0:
+        if not self.auto_peaks or not self.params.delta == 0.0:
             self._run_auto_pick_peak()
-        if self.params['peaks_str'] is not None:
+        if self.params.peaks_str is not None:
             self._parse_edit()
         if self.converted_to_transmittance:
             # Edited peaks are the user's choice, so they keep their x and
@@ -415,7 +415,7 @@ class PeaksMixin:
     def _refresh_solvent(self):
         if self.ncl == '13C':
             ref_name = (
-                self.params['ref_name'] or
+                self.params.ref_name or
                 self.dic.get('$CSSOLVENTNAME', [''])[0]
             )
             if ref_name and ref_name != '- - -':

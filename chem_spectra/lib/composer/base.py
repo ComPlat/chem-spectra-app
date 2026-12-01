@@ -99,15 +99,15 @@ class BaseComposer:
 
     def _create_sample_description(self):
         ref_name = (
-            self.core.params['ref_name'] or
+            self.core.params.ref_name or
             self.core.dic.get('$CSSOLVENTNAME', [''])[0]
         )
         ref_value = (
-            self.core.params['ref_value'] or
+            self.core.params.ref_value or
             self.core.dic.get('$CSSOLVENTVALUE', [''])[0]
         )
         select_x = (
-            self.core.params['select_x'] or
+            self.core.params.select_x or
             self.core.dic.get('$CSSOLVENTX', [''])[0]
         )
         ref_value = ref_value if is_number(ref_value) else 0

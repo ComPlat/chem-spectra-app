@@ -1,13 +1,18 @@
 import nmrglue as ng
 import numpy as np  # noqa: F401
 
-from chem_spectra.lib.converter.share import parse_params, parse_solvent
+from chem_spectra.lib.converter.share import Params, parse_params, parse_solvent
 from chem_spectra.lib.converter.jcamp.techniques import SPECTRUM_TECHNIQUES
 from chem_spectra.lib.converter.jcamp.reader import block_from_headers
 
 
 class FidBaseConverter:
     def __init__(self, dic, data, params=False, fname=''):
+        # The processed-Bruker path hands parse_params' result; the raw-FID
+        # path (TransformerModel.zip2cvp) the request's own dict. Wrapped,
+        # not parsed, so both read alike and the values stay as they were.
+        if isinstance(params, dict) and not isinstance(params, Params):
+            params = Params(params)
         self.params = params
         self.dic = dic
         self.data = data

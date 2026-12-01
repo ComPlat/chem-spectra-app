@@ -5,6 +5,7 @@ from chem_spectra.lib.shared.calc import (  # noqa: E402
     calc_mpy_center, get_curve_endpoint, cal_area_multiplicity
 )
 from chem_spectra.lib.converter.jcamp.reader import block_from_headers
+from chem_spectra.lib.converter.share import Params
 from chem_spectra.lib.converter.jcamp.techniques import SPECTRUM_TECHNIQUES
 
 def coupling_string(js):
@@ -18,7 +19,7 @@ class NMRiumDataConverter:
         self.datatype = 'NMR SPECTRUM'
         # Not a JCAMP file; it carries no LDRs at all.
         self.target = block_from_headers()
-        self.params = {'integration':{}, 'multiplicity':{}, 'ref_name':'', 'ref_value':'', 'select_x':0}
+        self.params = Params({'integration': {}, 'multiplicity': {}, 'ref_name': '', 'ref_value': '', 'select_x': 0})
         self.file = file
         self.fname = ''
         self.is_em_wave = False

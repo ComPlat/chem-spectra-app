@@ -331,8 +331,8 @@ class JcampCurveConverter(UnitsMixin, PeaksMixin, FileTablesMixin):
         num_pt = self.ys.shape[0]
         
         x = np.linspace(
-            beg_pt + self.params['delta'],
-            end_pt + self.params['delta'],
+            beg_pt + self.params.delta,
+            end_pt + self.params.delta,
             num=num_pt,
             endpoint=True
         )
@@ -389,8 +389,8 @@ class JcampCurveConverter(UnitsMixin, PeaksMixin, FileTablesMixin):
         if self.technique.x_axis == 'xrd':
             target['x'] = '2Theta'
             
-        if 'axesUnits' in self.params and self.params['axesUnits'] is not None:
-          axesUnits = self.params['axesUnits']
+        if 'axesUnits' in self.params and self.params.axes_units is not None:
+          axesUnits = self.params.axes_units
           xUnit, yUnit = axesUnits['xUnit'], axesUnits['yUnit']
           if xUnit != '':
             target['x'] = xUnit

@@ -1,5 +1,6 @@
 import json
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -165,12 +166,129 @@ def _apply_solvent_config(base, config, overwrite_meta=False):
     return True
 
 
+class Params(dict):
+    """What `parse_params` reads from a request: one key per setting.
+
+    A dict, so every existing reader -- `params['ext']`, `params.get(...)`,
+    `'ext' in params`, `isinstance(params, dict)` -- behaves as it did, with
+    a typed read-only property per key for readers that move to
+    `params.ext`. A property reads the key, so a key the empty-request
+    defaults leave out (`ext`, `user_data_type_mapping`) raises KeyError,
+    exactly as indexing it does.
+    """
+
+    @property
+    def select_x(self) -> Any:
+        return self['select_x']
+
+    @property
+    def ref_name(self) -> str | None:
+        return self['ref_name']
+
+    @property
+    def ref_value(self) -> Any:
+        return self['ref_value']
+
+    @property
+    def peaks_str(self) -> str | None:
+        return self['peaks_str']
+
+    @property
+    def delta(self) -> float:
+        return self['delta']
+
+    @property
+    def mass(self) -> Any:
+        return self['mass']
+
+    @property
+    def scan(self) -> Any:
+        return self['scan']
+
+    @property
+    def thres(self) -> Any:
+        return self['thres']
+
+    @property
+    def clear(self) -> Any:
+        return self['clear']
+
+    @property
+    def integration(self) -> dict:
+        return self['integration']
+
+    @property
+    def multiplicity(self) -> dict:
+        return self['multiplicity']
+
+    @property
+    def ext(self) -> str:
+        return self['ext']
+
+    @property
+    def fname(self) -> str:
+        return self['fname']
+
+    @property
+    def wave_length(self) -> dict:
+        return self['waveLength']
+
+    @property
+    def list_max_min_peaks(self) -> Any:
+        return self['list_max_min_peaks']
+
+    @property
+    def cyclicvolta(self) -> dict | None:
+        return self['cyclicvolta']
+
+    @property
+    def jcamp_idx(self) -> int:
+        return self['jcamp_idx']
+
+    @property
+    def axes_units(self) -> dict | None:
+        return self['axesUnits']
+
+    @property
+    def user_data_type_mapping(self) -> Any:
+        return self['user_data_type_mapping']
+
+    @property
+    def detector(self) -> dict | None:
+        return self['detector']
+
+    @property
+    def dsc_meta_data(self) -> dict | None:
+        return self['dsc_meta_data']
+
+    @property
+    def lcms_uvvis_wavelength(self) -> Any:
+        return self['lcms_uvvis_wavelength']
+
+    @property
+    def lcms_mz_page(self) -> Any:
+        return self['lcms_mz_page']
+
+    @property
+    def lcms_mz_page_data(self) -> Any:
+        return self['lcms_mz_page_data']
+
+    @property
+    def transmittance(self) -> bool:
+        return self['transmittance']
+
+    @property
+    def invert_y(self) -> bool | None:
+        return self['invert_y']
+
+
+
 def parse_params(params):
     default_itg = {'stack': [], 'refArea': 1, 'refFactor': 1, 'shift': 0}
     default_mpy = {'stack': [], 'smExtext': False, 'shift': 0}
     default_wavelength = {'name': 'CuKalpha', 'value': 0.15406, 'label': 'Cu K-alpha', 'unit': 'nm'}
     if not params:
-        return {
+        return Params({
             'select_x': None,
             'ref_name': None,
             'ref_value': None,
@@ -195,7 +313,7 @@ def parse_params(params):
             'lcms_mz_page_data': None,
             'transmittance': False,
             'invert_y': None,
-        }
+        })
 
     select_x = params.get('select_x', None)
     ref_name = params.get('ref_name', None)
@@ -275,7 +393,7 @@ def parse_params(params):
     except (TypeError, ValueError):
         pass
 
-    return {
+    return Params({
         'select_x': select_x,
         'ref_name': ref_name,
         'ref_value': ref_value,
@@ -302,7 +420,7 @@ def parse_params(params):
         'lcms_mz_page_data': lcms_mz_page_data,
         'transmittance': transmittance,
         'invert_y': invert_y,
-    }
+    })
 
 
 def parse_solvent(base):
