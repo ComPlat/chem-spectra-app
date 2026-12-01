@@ -71,11 +71,21 @@ def _semantic_stem_for(data_type: str | None, scan_mode: str | None) -> str | No
     return None
 
 
-def classify_lcms_stems(jcamp_paths: list[str]) -> list[str]:
+def classify_lcms_stems(
+    jcamp_paths: list[str],
+    names: list[str | None] | None = None,
+) -> list[str]:
+    """`names` are the files' names in the upload, where they differ from
+    the paths read (temporary copies); a stem that is not classified falls
+    back to that name rather than the copy's."""
     if not jcamp_paths:
         return []
 
-    raw_stems = [os.path.splitext(os.path.basename(p))[0].replace('.', '_') for p in jcamp_paths]
+    names = names or [None] * len(jcamp_paths)
+    raw_stems = [
+        os.path.splitext(os.path.basename(name or path))[0].replace('.', '_')
+        for path, name in zip(jcamp_paths, names, strict=True)
+    ]
     semantic_stems: list[str | None] = []
     for path in jcamp_paths:
         if has_uvvis_peak_marker(path):
@@ -102,6 +112,9 @@ def _copy_to_named_tmp(path: str) -> IO[bytes]:
     base = os.path.basename(path)
     suffix = f'_{base}' if base else (os.path.splitext(path)[1] or '')
     tf = tempfile.NamedTemporaryFile(suffix=suffix)
+    # The copy's own name starts with a random prefix; the stem that names
+    # this file in the answer is taken from the upload's name instead.
+    tf.source_name = base  # type: ignore[attr-defined]
     with open(path, 'rb') as src:
         while True:
             chunk = src.read(1024 * 1024)
@@ -193,7 +206,10 @@ def append_lcms_group(
     if n == 0:
         return
 
-    stems = classify_lcms_stems([f.name for f in files])
+    stems = classify_lcms_stems(
+        [f.name for f in files],
+        [getattr(f, 'source_name', None) for f in files],
+    )
     if archive_stems is not None:
         archive_stems.extend(stems)
 
