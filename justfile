@@ -50,7 +50,7 @@ msconvert:
     docker run --detach --name msconvert_docker --rm -it \
         -e WINEDEBUG=-all \
         -v {{justfile_directory()}}/chem_spectra/tmp:/data \
-        proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:4.0.26282-8321319@sha256:34ed787cd4c3182c2d81adcbf7514031e594609ca460abc5d3d114dc2334dae8 bash
+        proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:4.0.26299-fb75aff@sha256:8556d8c771c06f803f2fb54c280a293581a4a24a6acae8830d6147a6028323f3 bash
 
 # stop it again
 msconvert-stop:
