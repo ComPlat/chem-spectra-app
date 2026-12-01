@@ -29,7 +29,7 @@ from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
 from chem_spectra.lib.converter.jcamp.techniques import (
     SPECTRUM_TECHNIQUES, SpectrumTechnique,
 )
-from chem_spectra.lib.converter.ms import MSConverter
+from chem_spectra.lib.converter.msconvert import MSConverter
 from chem_spectra.lib.converter.nmrium.base import NMRiumDataConverter
 
 FIXTURES = './tests/fixtures/source/'
@@ -87,6 +87,7 @@ NOT_CORES = {
     'FidBaseConverter': 'wrapped by JcampCurveConverter, which reads its descriptor',
     'CdfBaseConverter': 'wrapped by CdfMSConverter',
     'BagItBaseConverter': 'an archive of cores, not a core',
+    'MSScanConverter': 'the shared base of JcampMSConverter and CdfMSConverter; never built itself',
 }
 
 
