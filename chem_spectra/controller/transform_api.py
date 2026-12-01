@@ -1,4 +1,3 @@
-import collections.abc
 import json
 
 from flask import (
@@ -41,14 +40,16 @@ def zip_jcamp_n_img():
     molfile = FileContainer(request.files.get('molfile'))
     params = extract_params(request)
     transform_model = TraModel(file, molfile=molfile, params=params)
-    cmpsr, invalid_molfile = transform_model.to_composer()
-    if (not cmpsr):
+    conversion = transform_model.convert()
+    invalid_molfile = conversion.invalid_molfile
+    if not conversion:
         return refuse(
             'this file could not be read as a spectrum. It may be a '
             'format this service does not support, or it may carry no '
             'data table.')
 
-    if isinstance(cmpsr, BagItModel):
+    if conversion.archive is not None:
+        cmpsr = conversion.archive
         # Flat zip at root (no curve_N/ folders) so ELN keeps one attachment group.
         list_jcamps, list_images, list_csv, combined_image = cmpsr.data, cmpsr.images, cmpsr.list_csv, cmpsr.combined_image
         dst_list = []
@@ -76,10 +77,10 @@ def zip_jcamp_n_img():
             )
         )
         rsp.headers['X-Extra-Info-JSON'] = json.dumps({'spc_type': cmpsr.spc_type, 'invalid_molfile': invalid_molfile})
-    elif isinstance(cmpsr, collections.abc.Sequence):
+    elif conversion.sequence:
         dst_list = []
         spc_type = ''
-        for composer in cmpsr:
+        for composer in conversion.composers:
             spc_type = composer.core.ncl if composer.core.typ == 'NMR' else composer.core.typ
             tf_jcamp, tf_img = composer.tf_jcamp(), composer.tf_img()
             tf_arr = [tf_jcamp, tf_img]
@@ -94,7 +95,8 @@ def zip_jcamp_n_img():
             )
         )
         rsp.headers['X-Extra-Info-JSON'] = json.dumps({'spc_type': spc_type, 'invalid_molfile': invalid_molfile})
-    elif isinstance(cmpsr, LCMSConverterAppComposer):
+    elif isinstance(conversion.composers[0], LCMSConverterAppComposer):
+        cmpsr = conversion.composers[0]
         tf_jcamp = cmpsr.tf_jcamp()
         tf_img = cmpsr.tf_img()
         tf_csv = cmpsr.tf_csv()
@@ -119,6 +121,7 @@ def zip_jcamp_n_img():
             {'spc_type': spc_type, 'invalid_molfile': invalid_molfile}
         )
     else:
+        cmpsr = conversion.composers[0]
         tf_jcamp, tf_img, tf_csv = cmpsr.tf_jcamp(), cmpsr.tf_img(), cmpsr.tf_csv()
 
         spc_type = cmpsr.core.ncl if cmpsr.core.typ == 'NMR' else cmpsr.core.typ

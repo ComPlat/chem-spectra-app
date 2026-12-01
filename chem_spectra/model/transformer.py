@@ -1,4 +1,5 @@
 import json
+from dataclasses import dataclass, field
 import logging
 import zipfile
 import tempfile
@@ -177,12 +178,93 @@ def search_jdx_dir(td):
     return False
 
 
+@dataclass
+class Conversion:
+    """What an upload converts to, in one shape whatever its path.
+
+    `composers` holds one per spectrum and `converters` their cores, in the
+    same order; both are empty when nothing converted. An archive upload is
+    `archive` instead: its members' outputs and combined image are built
+    there. `sequence` marks the path that answers several spectra (a
+    processed Bruker upload), even when it found only one, since the answer
+    is shaped differently from a single spectrum's.
+    """
+    composers: list = field(default_factory=list)
+    converters: list = field(default_factory=list)
+    invalid_molfile: bool = False
+    archive: BagItModel | None = None
+    sequence: bool = False
+
+    def __bool__(self):
+        return bool(self.composers) or self.archive is not None
+
+
 class TransformerModel:
     def __init__(self, file, molfile=None, params=False, multiple_files=False):
         self.file = file
         self.molfile = molfile
         self.params = params
         self.multiple_files = multiple_files
+
+    def convert(self):
+        """The upload converted, in one shape whatever its path: see
+        `Conversion`. Each call converts anew."""
+        path = self._path()
+        if path == 'ms':
+            composer = self.ms2composer()
+            return Conversion([composer], [composer.core])
+        if path == 'cdf':
+            converter, composer = self.cdf2cvp()
+            return Conversion([composer], [converter])
+        converters, composers, invalid_molfile = (
+            self.zip2cvp() if path == 'zip' else self.jcamp2cvp())
+        if isinstance(composers, BagItModel):
+            return Conversion([], [], invalid_molfile, archive=composers)
+        if isinstance(composers, list):
+            return Conversion(composers, converters, invalid_molfile,
+                              sequence=True)
+        if not composers:
+            return Conversion([], [], invalid_molfile)
+        return Conversion([composers], [converters], invalid_molfile)
+
+    def _path(self):
+        """Which reader the upload takes, by its extension or the request's
+        `ext`: 'ms' (RAW, mzML, mzXML via msconvert), 'cdf', 'zip' or 'jcamp'."""
+        ext = self.file.name.split('.')[-1].lower()
+        requested = self.params['ext']
+        if ext in ('raw', 'mzml', 'mzxml') or requested in ('raw', 'mzml', 'mzxml'):
+            return 'ms'
+        if ext == 'cdf' or requested == 'cdf':
+            return 'cdf'
+        if ext == 'zip' or requested == 'zip':
+            return 'zip'
+        return 'jcamp'
+
+    # The shapes below predate `convert()` and are kept for the tests that
+    # read them; the controllers use `convert()`.
+
+    def to_composer(self):
+        """(composer, invalid_molfile): one composer, a list of them, the
+        archive model, or False."""
+        conversion = self.convert()
+        if conversion.archive is not None:
+            return conversion.archive, conversion.invalid_molfile
+        if conversion.sequence:
+            return conversion.composers, conversion.invalid_molfile
+        return (conversion.composers[0] if conversion.composers else False,
+                conversion.invalid_molfile)
+
+    def to_converter(self):
+        """The converter, a list of them, the archive model, or False. For
+        RAW and mzML, the composer, as it always was."""
+        if self._path() == 'ms':
+            return self.ms2composer()
+        conversion = self.convert()
+        if conversion.archive is not None:
+            return conversion.archive
+        if conversion.sequence:
+            return conversion.converters
+        return conversion.converters[0] if conversion.converters else False
 
     def convert2jcamp(self):
         cmpsr, _ = self.to_composer()
@@ -213,46 +295,6 @@ class TransformerModel:
         if isinstance(cmpsr, BagItModel):
             return False, cmpsr, False
         return cmpsr.tf_jcamp(), cmpsr.tf_img(), cmpsr.tf_csv()
-
-    def to_composer(self):
-        is_raw_mzml = self.file.name.split('.')[-1].lower() in ['raw', 'mzml', 'mzxml']     # noqa: E501
-        is_cdf = self.file.name.split('.')[-1].lower() in ['cdf']
-        is_zip = self.file.name.split('.')[-1].lower() in ['zip']
-        is_raw_mzml_by_params = self.params['ext'] in ['raw', 'mzml', 'mzxml']
-        is_cdf_by_params = self.params['ext'] in ['cdf']
-        is_zip_by_params = self.params['ext'] in ['zip']
-        if is_raw_mzml or is_raw_mzml_by_params:
-            return self.ms2composer(), False
-        if is_cdf or is_cdf_by_params:
-            _, cp = self.cdf2cvp()
-            return cp, False
-        if is_zip or is_zip_by_params:
-            _, cp, invalid_molfile = self.zip2cvp()
-            return cp, invalid_molfile
-        else:
-            _, cp, invalid_molfile = self.jcamp2cvp()
-            return cp, invalid_molfile
-
-    def to_converter(self):
-        is_raw_mzml = self.file.name.split('.')[-1].lower() in ['raw', 'mzml', 'mzxml']     # noqa: E501
-        is_cdf = self.file.name.split('.')[-1].lower() in ['cdf']
-        is_zip = self.file.name.split('.')[-1].lower() in ['zip']
-        is_raw_mzml_by_params = self.params['ext'] in ['raw', 'mzml', 'mzxml']
-        is_cdf_by_params = self.params['ext'] in ['cdf']
-        is_zip_by_params = self.params['ext'] in ['zip']
-        if is_raw_mzml or is_raw_mzml_by_params:
-            return self.ms2composer()
-        if is_cdf or is_cdf_by_params:
-            cv, _ = self.cdf2cvp()
-            return cv
-        if is_zip or is_zip_by_params:
-            cv, _, _ = self.zip2cvp()
-            return cv
-        else:
-            # jcamp2cvp returns (converter, composer, invalid_molfile);
-            # unpacking two of them raised ValueError on every JCAMP file
-            cv, _, _ = self.jcamp2cvp()
-            return cv
 
     def ms2composer(self):
         mscv = MSConverter(self.file, self.params)
