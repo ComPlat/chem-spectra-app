@@ -32,7 +32,7 @@ def _curve(datatype, yunits='ABSORBANCE', xunits='NANOMETERS'):
             f'##MINY={min(ys)}', f'##MAXY={max(ys)}',
             f'##NPOINTS={len(xs)}', f'##FIRSTY={ys[0]}',
             '##XFACTOR=1', '##YFACTOR=1', '##XYPOINTS=(XY..XY)']
-    rows = [f'{x:.1f}, {y:.4f}' for x, y in zip(xs, ys)]
+    rows = [f'{x:.1f}, {y:.4f}' for x, y in zip(xs, ys, strict=True)]
     return '\n'.join(head + rows + ['##END=']) + '\n'
 
 

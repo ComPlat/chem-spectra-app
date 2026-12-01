@@ -116,7 +116,7 @@ def test_the_bagit_combined_image_uses_names_not_indices():
             archive = './tests/fixtures/source/bagit/cv/File053_BagIt.zip'
             with zipfile.ZipFile(archive, 'r') as z:
                 z.extractall(td)
-            BagItBaseConverter(td).combined_image
+            _ = BagItBaseConverter(td).combined_image
     finally:
         bagit_module.plt.plot = real_plot
 

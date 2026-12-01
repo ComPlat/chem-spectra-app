@@ -62,14 +62,21 @@ py-modules = []
 
 # UP keeps the code on current-Python idioms; F catches unused and undefined
 # names; E722 refuses a bare `except:`, which turns any error -- a bug as much
-# as a bad file -- into a silent default. The target is the floor
+# as a bad file -- into a silent default; B (bugbear) catches likely bugs,
+# such as a zip() that silently truncates; C901 caps complexity. The target is the floor
 # `requires-python` promises, so a fix suggested here cannot break on any
 # version the package claims to support.
 [tool.ruff]
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["UP", "F", "E722"]
+select = ["UP", "F", "E722", "B", "C901"]
+
+# C901 caps a function's cyclomatic complexity. The functions over it when
+# the cap came in carry `# noqa: C901` on their `def` line; remove the mark
+# when one is split below the cap, and do not add one.
+[tool.ruff.lint.mccabe]
+max-complexity = 15
 
 # A ratchet: the files that still hold a bare `except:`. Remove a file once
 # its handlers catch what they are meant to; never add one.

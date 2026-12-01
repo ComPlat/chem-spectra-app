@@ -89,7 +89,7 @@ def _absorbance_probe(tmp_path, datatype='INFRARED SPECTRUM', params=None):
         '##YUNITS=ABSORBANCE\n',
         '##XYPOINTS=(XY..XY)\n',
     ]
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     target = tmp_path / 'absorbance.jdx'
     target.write_text(''.join(body))
@@ -314,7 +314,7 @@ def test_a_single_units_record_is_read_for_the_declared_unit(tmp_path):
         f'##NPOINTS={len(xs)}\n', f'##FIRSTY={ys[0]}\n',
         '##XYPOINTS=(XY..XY)\n',
     ]
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     target = tmp_path / 'single_units.jdx'
     target.write_text(''.join(body))
@@ -473,7 +473,7 @@ def _synthetic(tmp_path, ys, yunits='ABSORBANCE'):
         '##XUNITS=1/CM\n', f'##YUNITS={yunits}\n',
         '##XYPOINTS=(XY..XY)\n',
     ]
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     target = tmp_path / 'synthetic.jdx'
     target.write_text(''.join(body))
@@ -1219,7 +1219,7 @@ def test_an_unmapped_datatype_keeps_its_units_through_two_composes(client,
          '##YUNITS=ABSORBANCE', f'##FIRSTX={xs[0]}',
          f'##LASTX={xs[-1]}', '##NPOINTS=11',
          f'##FIRSTY={ys[0]}', '##XYPOINTS=(XY..XY)']
-        + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys)]
+        + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys, strict=True)]
         + ['##END=', '']))
 
     first = _composed_jcamp(_post(client, str(source)))
@@ -1319,7 +1319,7 @@ def _no_datatype_file(tmp_path, name, wrapped):
               f'##FIRSTX={xs[0]}', f'##LASTX={xs[-1]}',
               '##NPOINTS=11', f'##FIRSTY={ys[0]}',
               '##XYPOINTS=(XY..XY)']
-             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys)]
+             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys, strict=True)]
              + ['##END='])
     if wrapped:
         block = (['##TITLE=outer', '##JCAMP-DX=5.00', '##DATA TYPE=LINK',
@@ -1373,7 +1373,7 @@ def _spectrum_without_datatype_beside_a_peak_table(tmp_path):
               f'##FIRSTX={xs[0]}', f'##LASTX={xs[-1]}',
               '##NPOINTS=11', f'##FIRSTY={ys[0]}',
               '##XYPOINTS=(XY..XY)']
-             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys)]
+             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys, strict=True)]
              + ['##END=',
                 '##TITLE=peaks', '##JCAMP-DX=5.00',
                 '##DATA TYPE=UV/VIS PEAK TABLE',
@@ -1556,7 +1556,7 @@ def test_a_declared_absorbance_outranks_the_shape_heuristic(tmp_path):
             '##MAXX=500.0\n', '##MINY=1.8\n', '##MAXY=2.0\n',
             '##NPOINTS=101\n', '##FIRSTY=1.8\n', '##XUNITS=1/CM\n',
             '##YUNITS=ABSORBANCE\n', '##XYPOINTS=(XY..XY)\n']
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     source.write_text(''.join(body))
     converter = JcampCurveConverter(
@@ -1604,7 +1604,7 @@ def _curve(tmp_path, datatype, yunits, ys, name='curve.jdx'):
             f'##MINY={min(ys)}', f'##MAXY={max(ys)}',
             f'##NPOINTS={len(xs)}', f'##FIRSTY={ys[0]}',
             '##XFACTOR=1', '##YFACTOR=1', '##XYPOINTS=(XY..XY)']
-    rows = [f'{x:.1f}, {y:.6f}' for x, y in zip(xs, ys)]
+    rows = [f'{x:.1f}, {y:.6f}' for x, y in zip(xs, ys, strict=True)]
     target = tmp_path / name
     target.write_text('\n'.join(head + rows + ['##END=']) + '\n')
     return target

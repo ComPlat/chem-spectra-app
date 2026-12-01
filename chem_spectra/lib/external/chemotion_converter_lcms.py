@@ -211,7 +211,7 @@ def _extract_xy_from_jdx_content(content: str) -> tuple[list[float], list[float]
     return _extract_xy_from_lines(lines, data_start)
 
 
-def _extract_ms_page(
+def _extract_ms_page(  # noqa: C901
     content: str,
     target_page=None,
     *,
@@ -337,7 +337,7 @@ def _extract_ms_page_first_page_from_path(path: str) -> tuple[list[float], list[
     return _extract_ms_page(content, None, first_page_only=True)
 
 
-def _extract_uvvis_from_peak_content(content: str, target_wavelength=None):
+def _extract_uvvis_from_peak_content(content: str, target_wavelength=None):  # noqa: C901
     if "CHEMSPECTRA UVVIS PEAK TABLE" not in content:
         return None
     try:
@@ -575,7 +575,7 @@ def _lc_df_from_uvvis_content(content: str) -> pd.DataFrame | None:
     rows = []
     for wavelength, xs, ys in pages:
         page_wavelength = wavelength if wavelength is not None else 0.0
-        for x_val, y_val in zip(xs, ys):
+        for x_val, y_val in zip(xs, ys, strict=False):
             rows.append(
                 {
                     "RetentionTime": x_val,
@@ -638,7 +638,7 @@ def _classify_lcms_header(header: dict) -> tuple[str | None, str | None]:
     return kind, polarity
 
 
-def lcms_preview_image_from_jdx_files(
+def lcms_preview_image_from_jdx_files(  # noqa: C901
     jdx_files: list,
     params: dict | None = None,
 ) -> NamedFile | None:
@@ -772,7 +772,7 @@ def lcms_preview_image_from_jdx_files(
                 (mpath.Path.MOVETO, (0, 5)),
                 (mpath.Path.LINETO, (0, 20)),
             ]
-            codes, verts = zip(*path_data)
+            codes, verts = zip(*path_data, strict=True)
             marker = mpath.Path(verts, codes)
             x_peaks = [p["x"] * x_scale for p in edit_peaks]
             y_peaks = [p["y"] for p in edit_peaks]
@@ -859,7 +859,7 @@ def lcms_preview_image_from_jdx_files(
                 ms_ys_blue = []
                 ms_xs_grey = []
                 ms_ys_grey = []
-                for ms_x, ms_y in zip(ms_xs, ms_ys):
+                for ms_x, ms_y in zip(ms_xs, ms_ys, strict=False):
                     if ms_y >= cut:
                         ms_xs_blue.append(ms_x)
                         ms_ys_blue.append(ms_y)
@@ -883,7 +883,7 @@ def lcms_preview_image_from_jdx_files(
                 peak_ys_blue = []
                 peak_xs_grey = []
                 peak_ys_grey = []
-                for peak_x, peak_y in zip(peak_xs, peak_ys):
+                for peak_x, peak_y in zip(peak_xs, peak_ys, strict=False):
                     if peak_y >= cut:
                         peak_xs_blue.append(peak_x)
                         peak_ys_blue.append(peak_y)
@@ -939,7 +939,7 @@ def lcms_preview_image_from_jdx_files(
     return tf_img
 
 
-def lcms_df_from_peak_jdx(jdx_path: str) -> pd.DataFrame | None:
+def lcms_df_from_peak_jdx(jdx_path: str) -> pd.DataFrame | None:  # noqa: C901
     if not jdx_path or not os.path.exists(jdx_path):
         return None
     
@@ -989,7 +989,7 @@ def lcms_df_from_peak_jdx(jdx_path: str) -> pd.DataFrame | None:
                         except (ValueError, IndexError):
                             continue
             
-            for x, y in zip(xs, ys):
+            for x, y in zip(xs, ys, strict=False):
                 rows.append({
                     'RetentionTime': x,
                     'DetectorSignal': y,
@@ -1014,7 +1014,7 @@ def lcms_df_from_uvvis_jdx(jdx_path: str) -> pd.DataFrame | None:
     except Exception:
         return None
 
-def lcms_uvvis_peak_jcamp_from_df(
+def lcms_uvvis_peak_jcamp_from_df(  # noqa: C901
     lc_df: pd.DataFrame,
     title: str,
     params: dict | None = None,
@@ -1047,7 +1047,7 @@ def lcms_uvvis_peak_jcamp_from_df(
             if "x" in value and "y" in value:
                 xs = value.get("x") or []
                 ys = value.get("y") or []
-                return [{"x": x, "y": y} for x, y in zip(xs, ys)]
+                return [{"x": x, "y": y} for x, y in zip(xs, ys, strict=False)]
             return []
         if isinstance(value, list):
             if all(isinstance(v, dict) and "x" in v and "y" in v for v in value):
@@ -1124,7 +1124,7 @@ def lcms_uvvis_peak_jcamp_from_df(
             return _normalize_peaks_list(peaks_data) if page_idx == selected_page_idx else []
         return []
 
-    def _integration_for_page(integration_data, page_idx, wavelength_value):
+    def _integration_for_page(integration_data, page_idx, wavelength_value):  # noqa: C901
         if not integration_data:
             return None, []
         if isinstance(integration_data, list):
@@ -1267,7 +1267,7 @@ def lcms_uvvis_peak_jcamp_from_df(
             f"##NPOINTS={len(xs)}\n",
             "##DATA TABLE= (XY..XY), PEAKS\n",
         ])
-        for x, y in zip(xs, ys):
+        for x, y in zip(xs, ys, strict=False):
             page_block.append(f"{x}, {y};\n")
         page_block.append("##END=\n")
         content.extend(page_block)

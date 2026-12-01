@@ -18,7 +18,7 @@ class DatatableModel:
 
     def __encode_row(self, x, ys):
         output = [str(x)]
-        for idx, y in enumerate(ys):
+        for y in ys:
             output.append(self.__to_encode_str(y))
 
         return ''.join(output) + '\n'

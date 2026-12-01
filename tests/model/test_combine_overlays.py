@@ -79,7 +79,7 @@ def saved_axes(monkeypatch):
 def _combine(bodies, names, params=None, extras=None):
     files = [
         FileContainer(FileStorage(io.BytesIO(body), filename=name))
-        for body, name in zip(bodies, names)
+        for body, name in zip(bodies, names, strict=True)
     ]
     model = TransformerModel(None, params={'ext': 'dx', **(params or {})},
                              multiple_files=files)

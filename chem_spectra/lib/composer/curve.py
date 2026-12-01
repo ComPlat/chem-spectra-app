@@ -569,7 +569,7 @@ class CurveComposer(BaseComposer):
                     'area': 1.0,
                 })
 
-    def plot_overlays(self, plt, y_values=None, adjust_xlim=True):
+    def plot_overlays(self, plt, y_values=None, adjust_xlim=True):  # noqa: C901
         """Draw this spectrum's annotations onto the current figure.
 
         Peaks, cyclic voltammetry max/min pairs, integrals, multiplets and
@@ -592,7 +592,7 @@ class CurveComposer(BaseComposer):
             (mpath.Path.MOVETO, (0, faktor * 5)),
             (mpath.Path.LINETO, (0, faktor * 20)),
         ]
-        codes, verts = zip(*path_data)
+        codes, verts = zip(*path_data, strict=True)
         marker = mpath.Path(verts, codes)
 
         circle = mpath.Path.unit_circle()
@@ -643,7 +643,7 @@ class CurveComposer(BaseComposer):
 
             # display the x and y value of each peak, the reference pair too
             for xs_, ys_ in ((x_peaks, y_peaks), (x_peaks_ref, y_peaks_ref)):
-                for x_pos, y_peak in zip(xs_, ys_):
+                for x_pos, y_peak in zip(xs_, ys_, strict=False):
                     peak_label = f'x: {x_pos:.2e}\ny: {y_peak:.2e}'
                     plt.text(x_pos, y_peak + h * 0.1, peak_label)
 

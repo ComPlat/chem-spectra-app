@@ -32,7 +32,7 @@ def _curve(tmp_path, datatype, yunits, ys, name, xunits='NANOMETERS'):
             f'##MINY={min(ys)}', f'##MAXY={max(ys)}',
             f'##NPOINTS={len(xs)}', f'##FIRSTY={ys[0]}',
             '##XFACTOR=1', '##YFACTOR=1', '##XYPOINTS=(XY..XY)']
-    rows = [f'{x:.1f}, {y:.6f}' for x, y in zip(xs, ys)]
+    rows = [f'{x:.1f}, {y:.6f}' for x, y in zip(xs, ys, strict=True)]
     target = tmp_path / name
     target.write_text('\n'.join(head + rows + ['##END=']) + '\n')
     return target

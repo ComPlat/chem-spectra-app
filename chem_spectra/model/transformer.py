@@ -102,7 +102,7 @@ def search_brucker_binary(td):
 def search_processed_file(td):
     try:
         pdata_dir = find_and_get_dir(td, 'pdata')
-        for root, dirs, _ in os.walk(pdata_dir):
+        for _root, dirs, _ in os.walk(pdata_dir):
             return (len(dirs) > 0)
     except:
         return False
@@ -421,7 +421,7 @@ class TransformerModel:
         tf_jcamp = ccp.tf_jcamp()
         return tf_jcamp
 
-    def tf_combine(self, list_file_names=None, extraParams=None):
+    def tf_combine(self, list_file_names=None, extraParams=None):  # noqa: C901
         if not self.multiple_files:
             return False
 

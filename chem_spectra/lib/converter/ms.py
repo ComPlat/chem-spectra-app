@@ -190,10 +190,10 @@ class MSConverter:
                 capture_output=True,
                 text=True,
             )
-        except sbp.TimeoutExpired:
+        except sbp.TimeoutExpired as err:
             raise MSConverterUnavailable(
                 'the msconvert service did not answer within '
-                f'{SIDECAR_TIMEOUT}s')
+                f'{SIDECAR_TIMEOUT}s') from err
 
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or '').strip()

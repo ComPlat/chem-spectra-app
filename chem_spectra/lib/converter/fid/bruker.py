@@ -21,7 +21,7 @@ def find_dir(path, name):
 
 def get_processed_data(path):
     processed_dirs = False
-    for root, dirs, files in os.walk(path):
+    for root, dirs, _files in os.walk(path):
         if (len(dirs) > 0):
             processed_dirs = []
             for dir_name in dirs:

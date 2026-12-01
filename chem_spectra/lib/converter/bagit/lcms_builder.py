@@ -100,7 +100,7 @@ def classify_lcms_stems(
             counts[stem] = counts.get(stem, 0) + 1
 
     resolved: list[str] = []
-    for raw, semantic in zip(raw_stems, semantic_stems):
+    for raw, semantic in zip(raw_stems, semantic_stems, strict=True):
         if semantic and counts[semantic] == 1:
             resolved.append(semantic)
         else:

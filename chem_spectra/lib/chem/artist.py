@@ -24,13 +24,13 @@ svg_size = "width='400px' height='400px'"
 
 
 class ArtistLib:
-    def __init__(self, mm=False, predictions=[], layout=False):
-        self.predictions = predictions
+    def __init__(self, mm=False, predictions=None, layout=False):
+        self.predictions = predictions if predictions is not None else []
         self.layout = layout
         self.mol = mm.mol
 
     @classmethod
-    def draw_ir(cls, mm=False, predictions=[], layout=False):
+    def draw_ir(cls, mm=False, predictions=None, layout=False):
         instance = cls(mm=mm, predictions=predictions, layout=layout)
         svgs = instance.__draw_ir()
         return svgs
@@ -92,7 +92,7 @@ class ArtistLib:
         return [svg]
 
     @classmethod
-    def draw_nmr(cls, mm=False, predictions=[], layout=False):
+    def draw_nmr(cls, mm=False, predictions=None, layout=False):
         instance = cls(mm=mm, predictions=predictions, layout=layout)
         svgs = instance.__draw_nmr()
         return svgs

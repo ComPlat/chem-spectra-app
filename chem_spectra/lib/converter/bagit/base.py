@@ -105,13 +105,13 @@ class BagItBaseConverter:
             else:
                 self.data, self.images, self.list_csv, self.combined_image = ret
 
-    def __read(self, target_dir, fname):
+    def __read(self, target_dir, fname):  # noqa: C901
         list_file_names = []
         data_dir_path = os.path.join(target_dir, 'data')
         flat_layout = not os.path.isdir(data_dir_path)
         if flat_layout:
             data_dir_path = target_dir
-        for (dirpath, dirnames, filenames) in os.walk(data_dir_path):
+        for (_dirpath, _dirnames, filenames) in os.walk(data_dir_path):
             filenames.sort()
             list_file_names.extend(filenames)
             break
@@ -272,7 +272,7 @@ class BagItBaseConverter:
             return types.pop()
         return 'bagit'
 
-    def __combine_images(self, list_composer):
+    def __combine_images(self, list_composer):  # noqa: C901
         non_lcms_techniques = [
             c for c in list_composer
             if not isinstance(c, LCMSConverterAppComposer)
