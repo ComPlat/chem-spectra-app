@@ -1,0 +1,75 @@
+name: Corpus check
+
+# Every file of the private chem-spectra-test-files corpus through the app:
+# each converts, or is refused with a reason; none answers 500. A check on
+# real instrument exports, beside the fixtures, not instead of them.
+#
+# Needs the repository secret TEST_FILES_TOKEN: a fine-grained token with
+# read-only "Contents" access to ComPlat/chem-spectra-test-files. Without it
+# the corpus job is skipped, not failed, so forks and Dependabot are
+# unaffected. See INSTALL.md, "Corpus check".
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'   # Mondays, 04:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  token:
+    name: token present?
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+    - id: check
+      env:
+        TOKEN: ${{ secrets.TEST_FILES_TOKEN }}
+      run: |
+        if [ -n "$TOKEN" ]; then
+          echo "present=yes" >> "$GITHUB_OUTPUT"
+        else
+          echo "present=no" >> "$GITHUB_OUTPUT"
+          echo "::notice::TEST_FILES_TOKEN is not set; the corpus check is skipped."
+        fi
+
+  corpus:
+    name: corpus
+    needs: token
+    if: needs.token.outputs.present == 'yes'
+    # Pinned like the unit tests, for the msconvert container below.
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v5
+    - name: Check out the corpus
+      uses: actions/checkout@v5
+      with:
+        repository: ComPlat/chem-spectra-test-files
+        token: ${{ secrets.TEST_FILES_TOKEN }}
+        path: chem-spectra-test-files
+        fetch-depth: 1
+        persist-credentials: false
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: true
+        python-version: '3.14'
+    - name: Install dependencies (locked)
+      run: uv sync --frozen --all-groups
+    - name: Create tmp directory with permissions
+      run: |
+        mkdir -p chem_spectra/tmp
+        chmod -R 777 chem_spectra/tmp
+    - name: Start msconvert Docker container
+      # the corpus has RAW files; the same pinned image as the unit tests
+      run: |
+        docker run --detach --name msconvert_docker \
+          --rm -it \
+          -e WINEDEBUG=-all \
+          -v ${{ github.workspace }}/chem_spectra/tmp:/data \
+          proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:4.0.26282-8321319@sha256:34ed787cd4c3182c2d81adcbf7514031e594609ca460abc5d3d114dc2334dae8 bash
+    - name: Run the corpus check
+      env:
+        CHEMSPECTRA_TEST_FILES: ${{ github.workspace }}/chem-spectra-test-files
+      run: uv run python -m pytest tests/corpus -rf
