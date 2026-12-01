@@ -1,0 +1,36 @@
+{
+  "bagit": [
+    {
+      "len": 3244,
+      "sha1": "c72e7a9d292d09b6059278af046b7d9387e7991b",
+      "stem": "lcms_mz_minus"
+    },
+    {
+      "len": 3966,
+      "sha1": "ae78c6ec3d4936c3e2cd73cfbee9112d957544bb",
+      "stem": "lcms_mz_plus"
+    },
+    {
+      "len": 2789,
+      "sha1": "fa9146c584a5297c29c1109885d0daa59fa66238",
+      "stem": "lcms_tic_minus"
+    },
+    {
+      "len": 2798,
+      "sha1": "c1b0710908c62668bb6a06c1ad53f7a6eac9646d",
+      "stem": "lcms_tic_plus"
+    },
+    {
+      "len": 6784,
+      "sha1": "6caa821ba0e77e7cf47fb2be64344033b9c35e93",
+      "stem": "lcms_uvvis"
+    },
+    {
+      "len": 9011,
+      "sha1": "a9da1f4a3751645ab13f052897b33a245f53962c",
+      "stem": "lcms_uvvis.peak"
+    }
+  ],
+  "combined_image": false,
+  "images": 6
+}
