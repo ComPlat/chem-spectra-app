@@ -13,14 +13,13 @@ parameters rather than copies: `fit_x`, the CV exponent's source
 
 import json
 import logging
-import math
 from dataclasses import dataclass
 
 import numpy as np
-from matplotlib import ticker
-
 from chem_spectra.lib.composer.curve import flip_overlay_if_inverted
-from chem_spectra.lib.shared.figure import new_figure, save_png
+from chem_spectra.lib.shared.figure import (
+    label_in_powers_of_ten, new_figure, power_of_ten, save_png,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +127,7 @@ def render_overlay(curves, xlabel, ylabel, active=None, active_y_values=None,
             ymin, ymax = ax.get_ylim()
             cv_abs_max = max(abs(ymin), abs(ymax))
         if cv_abs_max > 0:
-            _label_in_powers_of_ten(ax, cv_abs_max)
+            label_in_powers_of_ten(ax, power_of_ten(cv_abs_max))
     if grid is not None:
         ax.grid(grid)
     ax.legend()
@@ -156,19 +155,3 @@ def _draw_active(ax, composer, y_values, inverted):
     finally:
         core.draw_y_inverted = was_inverted
 
-
-def _label_in_powers_of_ten(ax, abs_max):
-    exp = int(math.floor(math.log10(abs_max)))
-    base = (10.0 ** exp) if exp != 0 else 1.0
-    ax.yaxis.set_major_formatter(ticker.FuncFormatter(
-        lambda y, _: f"{(y / base):.3g}"))
-    ax.yaxis.get_offset_text().set_visible(False)
-    if exp != 0:
-        ax.text(
-            0.0, 1,
-            rf"$\times 10^{{{int(exp)}}}$",
-            transform=ax.transAxes,
-            ha='left', va='bottom',
-            fontsize=14,
-            clip_on=False,
-        )

@@ -15,7 +15,9 @@ from chem_spectra.lib.composer.integration_utils import group_visual_splits
 from chem_spectra.lib.shared.calc import (
     calc_mpy_center, calc_ks, get_curve_endpoint, cal_slope,
 )
-from chem_spectra.lib.shared.figure import drawing, new_figure, save_png
+from chem_spectra.lib.shared.figure import (
+    drawing, label_in_powers_of_ten, new_figure, power_of_ten, save_png,
+)
 
 
 TEXT_SPECTRUM_ORIG = '$$ === CHEMSPECTRA SPECTRUM ORIG ===\n'
@@ -685,59 +687,59 @@ class CurveComposer(BaseComposer):
     @drawing()
     def tf_img(self):
         fig, ax = new_figure()
+        technique = self._technique()
 
-        cv_info = self.__cv_display_info() if self._technique().cyclic_voltammetry else None
-        self._cv_density_scale = 1.0
-        if cv_info:
-            cv_display = cv_info.get('cv_display') or {}
-            scale_val = cv_display.get('yScaleFactor', 1.0) if isinstance(cv_display, dict) else 1.0
-            try:
-                self._cv_density_scale = float(scale_val)
-            except Exception:
-                self._cv_density_scale = 1.0
-
-        # PLOT data
+        self._cv_density_scale = (
+            self.__cv_display_scale() if technique.cyclic_voltammetry else 1.0)
         y_values = self.core.ys
-        if self._technique().cyclic_voltammetry and self._cv_density_scale != 1.0:
+        if technique.cyclic_voltammetry and self._cv_density_scale != 1.0:
             y_values = self.core.ys * self._cv_density_scale
-        ax.plot(self.core.xs, y_values)
-        x_max, x_min = self.core.boundary['x']['max'], self.core.boundary['x']['min']   # noqa: E501
 
+        ax.plot(self.core.xs, y_values)
+        self.__orient_x(ax)
+        y_boundary_min, y_boundary_max = self.plot_overlays(ax, y_values)
+        self.__label_axes(ax)
+        ax.locator_params(nbins=self.__plt_nbins())
+        ax.grid(False)
+        self.__orient_y(ax, y_boundary_min, y_boundary_max)
+        self.__format_y_ticks(ax, y_boundary_min, y_boundary_max)
+        return save_png(fig)
+
+    def __cv_display_scale(self):
+        """The y scale factor the editor's CV display applies; 1 if none."""
+        cv_info = self.__cv_display_info()
+        if not cv_info:
+            return 1.0
+        cv_display = cv_info.get('cv_display') or {}
+        scale = cv_display.get('yScaleFactor', 1.0) if isinstance(cv_display, dict) else 1.0
+        try:
+            return float(scale)
+        except Exception:
+            return 1.0
+
+    def __orient_x(self, ax):
         # high -> low is the NMR/IR convention; every other technique reads
         # forward. This was a twelve-flag or-chain that had to be extended by
         # hand for each new technique -- and was not, which is how DSC and
         # LC/MS came to be drawn reversed (BUG-6, BUG-7). Both read forward
         # now: the descriptor carries the orientation, so there is no chain
         # left to forget to extend.
+        x_max, x_min = self.core.boundary['x']['max'], self.core.boundary['x']['min']
         if self._technique().x_reversed:
             ax.set_xlim(x_max, x_min)
         else:
             ax.set_xlim(x_min, x_max)
-        y_max, y_min = np.max(y_values), np.min(y_values)
 
-        if self._technique().cyclic_voltammetry:
-            ymax_abs = max(abs(y_min), abs(y_max))
-            if ymax_abs > 0:
-                self._cv_axis_exp = int(np.floor(np.log10(ymax_abs)))
-            else:
-                self._cv_axis_exp = 0
-            self._cv_axis_base = (10.0 ** self._cv_axis_exp) if self._cv_axis_exp != 0 else 1.0
-
-        y_boundary_min, y_boundary_max = self.plot_overlays(ax, y_values)
-
-        # PLOT label
+    def __label_axes(self, ax):
         if self._technique().x_axis == 'xrd':
-            waveLength = self.core.params['waveLength']
-            label = f"X ({self.core.label['x']}), WL={waveLength['value']} {waveLength['unit']}"    # noqa: E501
-            ax.set_xlabel((label), fontsize=18)
+            wave_length = self.core.params['waveLength']
+            label = f"X ({self.core.label['x']}), WL={wave_length['value']} {wave_length['unit']}"
+            ax.set_xlabel(label, fontsize=18)
         else:
             ax.set_xlabel(self.__x_label(), fontsize=18)
-
         ax.set_ylabel(self.__y_label(), fontsize=18)
-        ax.locator_params(nbins=self.__plt_nbins())
-        ax.grid(False)
 
-
+    def __orient_y(self, ax, y_boundary_min, y_boundary_max):
         # Drawn the other way up when asked. The data is untouched, so the
         # axis ticks and the peak table still read in the units the file
         # declares -- this only changes which end of the plot is at the top.
@@ -748,34 +750,20 @@ class CurveComposer(BaseComposer):
             ax.set_ylim(y_boundary_max, y_boundary_min)
         else:
             ax.set_ylim(y_boundary_min, y_boundary_max)
-        if self._technique().cyclic_voltammetry:
-            ymax_abs = max(abs(y_boundary_min), abs(y_boundary_max))
-            if ymax_abs > 0:
-                self._cv_axis_exp = int(np.floor(np.log10(ymax_abs)))
-            else:
-                self._cv_axis_exp = 0
-            self._cv_axis_base = (10.0 ** self._cv_axis_exp) if self._cv_axis_exp != 0 else 1.0
 
-            ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _:
-                f"{(y / self._cv_axis_base):.3g}"
-            ))
-            ax.yaxis.get_offset_text().set_visible(False)
-            if self._cv_axis_exp != 0:
-                ax.text(
-                    0.0, 1,
-                    rf"$\times 10^{{{int(self._cv_axis_exp)}}}$",
-                    transform=ax.transAxes,
-                    ha='left', va='bottom',
-                    fontsize=14,
-                    clip_on=False
-                )
+    def __format_y_ticks(self, ax, y_boundary_min, y_boundary_max):
+        if self._technique().cyclic_voltammetry:
+            # in a power of ten taken from the drawn range, overlays included
+            self._cv_axis_exp = power_of_ten(
+                max(abs(y_boundary_min), abs(y_boundary_max)))
+            self._cv_axis_base = (
+                (10.0 ** self._cv_axis_exp) if self._cv_axis_exp != 0 else 1.0)
+            label_in_powers_of_ten(ax, self._cv_axis_exp)
         else:
             fmt = ticker.ScalarFormatter(useMathText=True)
             fmt.set_scientific(True)
             fmt.set_powerlimits((-1, 1))
             ax.yaxis.set_major_formatter(fmt)
-                    
-        return save_png(fig)
     
 
     def __x_label(self):

@@ -13,10 +13,12 @@ only while it is drawn and saved.
         return save_png(fig)
 """
 
+import math
 import tempfile
 from contextlib import contextmanager
 
 import matplotlib
+from matplotlib import ticker
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
@@ -46,3 +48,26 @@ def save_png(fig):
     fig.savefig(tf, format='png')
     tf.seek(0)
     return tf
+
+
+def power_of_ten(abs_max):
+    """The exponent to label a y axis spanning +-`abs_max` in; 0 for none."""
+    return int(math.floor(math.log10(abs_max))) if abs_max > 0 else 0
+
+
+def label_in_powers_of_ten(ax, exp):
+    """Tick values divided by 10**exp, with the factor written once above
+    the axis, as cyclic voltammetry is labelled."""
+    base = (10.0 ** exp) if exp != 0 else 1.0
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(
+        lambda y, _: f"{(y / base):.3g}"))
+    ax.yaxis.get_offset_text().set_visible(False)
+    if exp != 0:
+        ax.text(
+            0.0, 1,
+            rf"$\times 10^{{{int(exp)}}}$",
+            transform=ax.transAxes,
+            ha='left', va='bottom',
+            fontsize=14,
+            clip_on=False,
+        )
