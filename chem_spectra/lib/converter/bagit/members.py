@@ -91,7 +91,7 @@ class Member:
     lcms: bool
 
 
-def read_members(target_dir, raw_params, params):  # noqa: C901
+def read_members(target_dir, raw_params, params):
     """The archive's JCAMP members in name order, or None when it has none.
 
     Raises UnconvertibleSpectrum, before any member is converted, when a
