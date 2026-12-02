@@ -35,6 +35,28 @@ def _as_bool(value):
     return bool(value)
 
 
+def _json_param(params, key, default=None, require_object=False):
+    """A request field that carries JSON, or `default` when it is not sent.
+
+    `undefined` counts as not sent, as for `_as_tristate`: it is what JS
+    FormData makes of a missing value. Anything else that is not JSON -- or
+    not an object, where the reader calls `.get` on it -- is refused with the
+    field's name, instead of the 500 a bare `json.loads` gave.
+    """
+    raw = params.get(key)
+    if not raw or (isinstance(raw, str) and raw.strip() == 'undefined'):
+        return default
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError) as err:
+        raise UnconvertibleSpectrum(f'{key} is not valid JSON: {err}') from err
+    if require_object and value is not None and not isinstance(value, dict):
+        raise UnconvertibleSpectrum(
+            f'{key} must be a JSON object, not {type(value).__name__}'
+        )
+    return value
+
+
 def _as_tristate(value, name):
     """True, False, or None for "not given".
 
@@ -336,25 +358,21 @@ def parse_params(params):
     thres = params.get('thres', None)
     clear = params.get('clear', False)
     clear = clear if clear else False
-    integration = params.get('integration')
-    integration = json.loads(integration) if integration else default_itg
-    multiplicity = params.get('multiplicity')
-    multiplicity = json.loads(multiplicity) if multiplicity else default_mpy
+    integration = _json_param(params, 'integration', default_itg, require_object=True)
+    multiplicity = _json_param(params, 'multiplicity', default_mpy, require_object=True)
     ext = params.get('ext', '')
     ext = ext if ext else ''
     fname = params.get('fname', '').split('.')
     fname = fname[:-2] if (len(fname) > 2 and (fname[-2] in ['edit', 'peak'])) else fname[:-1]
     fname = '.'.join(fname)
-    waveLength = params.get('waveLength')
-    waveLength = json.loads(waveLength) if waveLength else default_wavelength
+    waveLength = _json_param(params, 'waveLength', default_wavelength)
 
     jcamp_idx = params.get('jcamp_idx', 0)
     try:
         jcamp_idx = int(jcamp_idx) if jcamp_idx else 0
     except (TypeError, ValueError):
         jcamp_idx = 0
-    axesUnitsJson = params.get('axesUnits')
-    axesUnitsDic = json.loads(axesUnitsJson) if axesUnitsJson else None
+    axesUnitsDic = _json_param(params, 'axesUnits')
     axesUnits = None
     if axesUnitsDic != None and 'axes' in axesUnitsDic:
         axes = axesUnitsDic.get('axes', [{'xUnit': '', 'yUnit': ''}])
@@ -363,14 +381,11 @@ def parse_params(params):
         except (IndexError, TypeError):
             pass
 
-    cyclicvolta = params.get('cyclic_volta')
-    cyclicvolta = json.loads(cyclicvolta) if cyclicvolta else None
+    cyclicvolta = _json_param(params, 'cyclic_volta', require_object=True)
     listMaxMinPeaks = None
     user_data_type_mapping = params.get('data_type_mapping')
-    detector = params.get('detector')
-    detector = json.loads(detector) if detector else None
-    dsc_meta_data = params.get('dsc_meta_data')
-    dsc_meta_data = json.loads(dsc_meta_data) if dsc_meta_data else None
+    detector = _json_param(params, 'detector')
+    dsc_meta_data = _json_param(params, 'dsc_meta_data')
     lcms_uvvis_wavelength = params.get('lcms_uvvis_wavelength')
     lcms_mz_page = params.get('lcms_mz_page')
     lcms_mz_page_data = params.get('lcms_mz_page_data')
