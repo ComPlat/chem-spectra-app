@@ -36,7 +36,7 @@ def lcms_uvvis_peak_jcamp_from_df(  # noqa: C901
     def _to_float_or_none(val):
         try:
             return float(val)
-        except Exception:
+        except (TypeError, ValueError):
             return None
 
     def _normalize_peaks_list(value) -> list[dict[str, float]]:
@@ -80,7 +80,7 @@ def lcms_uvvis_peak_jcamp_from_df(  # noqa: C901
             if raw.startswith("{") or raw.startswith("["):
                 try:
                     return json.loads(raw)
-                except Exception:
+                except ValueError:
                     return value
         return value
 
@@ -184,7 +184,7 @@ def lcms_uvvis_peak_jcamp_from_df(  # noqa: C901
             ref_shift = integration_meta.get("shift") or 0
             try:
                 ref_area = float(ref_factor_raw) / float(ref_area_raw)
-            except Exception:
+            except (TypeError, ValueError, ZeroDivisionError):
                 ref_area = 1.0
         lines = []
         for itg in stack:
@@ -206,7 +206,7 @@ def lcms_uvvis_peak_jcamp_from_df(  # noqa: C901
                 x_right -= float(ref_shift)
                 area = float(area) * ref_area
                 absolute_area = float(absolute_area)
-            except Exception:
+            except (TypeError, ValueError):
                 continue
             lines.append(f"({x_left}, {x_right}, {area}, {absolute_area})\n")
         return lines

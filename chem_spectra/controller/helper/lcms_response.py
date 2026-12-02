@@ -22,7 +22,7 @@ def _close_silently(handles: Iterable) -> None:
     for handle in handles:
         try:
             handle.close()
-        except Exception:
+        except OSError:
             pass
 
 

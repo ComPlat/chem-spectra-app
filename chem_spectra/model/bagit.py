@@ -176,7 +176,7 @@ class BagItModel:
                 cv_mode = True
                 try:
                     cv_abs_max = max(cv_abs_max, float(np.max(np.abs(y_values))))
-                except Exception:
+                except (TypeError, ValueError):
                     pass
             marker = ''
             if technique.sorption_branches:

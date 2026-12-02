@@ -132,13 +132,13 @@ class NMRiumDataConverter:
                     experimentID = first_link['experimentID']
                     return experimentID
             return ''
-        except Exception:
+        except (KeyError, TypeError):
             return ''
 
     def _check_displaying_spectrum(self, spectrum):
         try:
             return spectrum['info']['isFid'] == False
-        except Exception:
+        except (KeyError, TypeError):
             return False
 
     def _parsing_xy_values(self, spectrumData):
@@ -188,7 +188,7 @@ class NMRiumDataConverter:
             y_values = data.get('re')
             if x_values is None or y_values is None:
                 return None, None
-        except Exception:
+        except AttributeError:
             return None, None
 
         return x_values, y_values

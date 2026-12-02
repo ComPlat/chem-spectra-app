@@ -128,6 +128,8 @@ class InferencerModel:
             simulations = sorted([shift['prediction'] for shift in output['result'][0]['shifts']])  # noqa: E501
             return simulations
         except Exception as error:
+            # Broad on purpose: the simulated peaks are optional, and the
+            # prediction service may answer anything or nothing.
             logger = logging.getLogger(__name__)
             logger.setLevel(logging.ERROR)
             log_msg = f'smiles: {mm.smi} - nmrshiftdb_result: {error}'    # noqa: E501

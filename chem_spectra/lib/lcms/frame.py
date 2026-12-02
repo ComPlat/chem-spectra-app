@@ -92,7 +92,7 @@ def lcms_df_from_peak_jdx(jdx_path: str) -> pd.DataFrame | None:  # noqa: C901
             df = pd.DataFrame(rows, columns=['RetentionTime', 'DetectorSignal', 'wavelength'])
             return df
         return None
-    except Exception:
+    except OSError:
         return None
 
 
@@ -103,5 +103,5 @@ def lcms_df_from_uvvis_jdx(jdx_path: str) -> pd.DataFrame | None:
         with open(jdx_path, encoding="utf-8", errors="ignore") as handle:
             content = handle.read()
         return _lc_df_from_uvvis_content(content)
-    except Exception:
+    except OSError:
         return None
