@@ -127,9 +127,13 @@ class InferencerModel:
             logger.info(log_msg)
             simulations = sorted([shift['prediction'] for shift in output['result'][0]['shifts']])  # noqa: E501
             return simulations
-        except Exception as error:
-            # Broad on purpose: the simulated peaks are optional, and the
-            # prediction service may answer anything or nothing.
+        except (PredictorNotConfigured, requests.RequestException,
+                ValueError, KeyError, IndexError, TypeError) as error:
+            # The simulated peaks are optional: no predictor configured, the
+            # service unreachable, or an answer that is not JSON (ValueError)
+            # or not the expected shape. Anything else is a bug, and surfaces
+            # -- the broad clause this replaced hid a call made outside an
+            # application context.
             logger = logging.getLogger(__name__)
             logger.setLevel(logging.ERROR)
             log_msg = f'smiles: {mm.smi} - nmrshiftdb_result: {error}'    # noqa: E501
