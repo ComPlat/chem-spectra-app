@@ -79,7 +79,7 @@ class NamedFile:
         finally:
             try:
                 self._tmp_dir.cleanup()
-            except Exception:
+            except OSError:
                 pass
 
 
@@ -130,7 +130,7 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
             if "CHEMSPECTRA UVVIS PEAK TABLE" in content:
                 peak_path = path
                 break
-        except Exception:
+        except OSError:
             continue
 
     mz_path = None
@@ -143,7 +143,7 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
             if classify_lcms_content(content) == "mz":
                 mz_path = path
                 break
-        except Exception:
+        except OSError:
             continue
 
     uvvis_data = None
@@ -157,7 +157,7 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
             if uvvis_data:
                 uvvis_label = format_wavelength_label(uvvis_data[4])
                 uvvis_x_units, _ = uvvis_units_from_content(uvvis_content)
-        except Exception:
+        except OSError:
             uvvis_data = None
 
     ms_data = None
@@ -184,7 +184,7 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
                 if ms_rt is None:
                     ms_rt = float_from_label(ms_data[3])
                     ms_rt_label = format_rt_label(ms_rt)
-        except Exception:
+        except OSError:
             ms_data = None
 
     active_ms_threshold = ms_threshold_from_param
@@ -206,7 +206,7 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
         from matplotlib.ticker import MultipleLocator  # type: ignore
         import numpy as np  # type: ignore
         from chem_spectra.lib.shared.calc import get_curve_endpoint, cal_slope
-    except Exception:
+    except ImportError:
         return None
 
     fig, axes = new_figure(2, 1)

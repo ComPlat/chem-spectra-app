@@ -75,7 +75,7 @@ class CurveComposer(BaseComposer):
         if isinstance(cv_state, str):
             try:
                 cv_state = json.loads(cv_state)
-            except Exception:
+            except ValueError:
                 cv_state = {}
 
         axis_display = cv_state.get('axisDisplay') or {}
@@ -83,7 +83,7 @@ class CurveComposer(BaseComposer):
         if isinstance(cv_display, str):
             try:
                 cv_display = json.loads(cv_display)
-            except Exception:
+            except ValueError:
                 cv_display = None
 
         return {
@@ -118,7 +118,7 @@ class CurveComposer(BaseComposer):
                         self.core.label['y'] = f"Current density ({y_label}/{area_unit})"
                 else:
                     self.core.label['y'] = y_label
-        except Exception:
+        except (AttributeError, TypeError):
             pass
 
     def _header_base(self):
@@ -716,7 +716,7 @@ class CurveComposer(BaseComposer):
         scale = cv_display.get('yScaleFactor', 1.0) if isinstance(cv_display, dict) else 1.0
         try:
             return float(scale)
-        except Exception:
+        except (TypeError, ValueError):
             return 1.0
 
     def _orient_x(self, ax):
@@ -859,7 +859,7 @@ class CurveComposer(BaseComposer):
             try:
                 cys_max = np.max(cys)
                 y_boundary_max = max(y_boundary_max, cys_max + h * 0.1)
-            except Exception:
+            except ValueError:
                 pass
 
         return y_boundary_max

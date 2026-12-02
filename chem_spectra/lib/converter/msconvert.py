@@ -1,6 +1,7 @@
 from chem_spectra.lib.converter.jcamp.techniques import technique_for
 from chem_spectra.lib.converter.share import Params
 from chem_spectra.lib.shared.ms_scan import scan_ratios
+import logging
 import zlib
 import hashlib
 import subprocess as sbp
@@ -18,6 +19,8 @@ from chem_spectra.lib.converter.share import reduce_pts
 from chem_spectra.lib.shared.number_text import xy_lines
 
 MARGIN = 1
+
+logger = logging.getLogger(__name__)
 
 tmp_dir = Path('./chem_spectra/tmp')  # TBD
 
@@ -292,7 +295,10 @@ class MSConverter:
             for idx in range(spectrum_count):
                 try:
                     data = runs[idx+1]
-                except Exception:
+                except Exception as err:
+                    # Broad on purpose: pymzml raises a bare Exception for a scan it
+                    # cannot serve.
+                    logger.debug('scan %d unreadable: %r', idx + 1, err)
                     # cannot retrieve data from scan id, just add an empty spectra
                     spectra.append(np.array([]))
                     continue
@@ -352,7 +358,11 @@ class MSConverter:
                         MS_precisions=MSN_PRECISIONS)
                     spectra, auto_scan = self._decode(runs, decoded_count)
                     break
-                except Exception as err:  # noqa
+                except Exception as err:
+                    # Broad on purpose: pymzml raises a bare Exception (besides ParseError,
+                    # OSError, ...) for a file it cannot read; the last error is reported in
+                    # the refusal below.
+                    logger.debug('pymzml could not read %s: %r', mzml_file, err)
                     decoded_count += 1
                     unparsable = err
             else:

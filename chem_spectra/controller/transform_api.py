@@ -112,7 +112,7 @@ def zip_jcamp_n_img():
         for handle in (cmpsr.data or []):
             try:
                 handle.close()
-            except Exception:
+            except OSError:
                 pass
         rsp = make_response(
             send_file(

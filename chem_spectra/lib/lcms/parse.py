@@ -80,7 +80,7 @@ def extract_ms_peaks_from_param(value) -> list[tuple[float, float]]:
             return []
         try:
             data = json.loads(raw)
-        except Exception:
+        except ValueError:
             return []
 
     if not isinstance(data, list):
@@ -265,7 +265,7 @@ def extract_uvvis_from_peak_content(content: str, target_wavelength=None):  # no
         return None
     try:
         import numpy as np  # type: ignore
-    except Exception:
+    except ImportError:
         return None
 
     data_by_wavelength = {}
@@ -379,7 +379,7 @@ def extract_uvvis_from_peak_content(content: str, target_wavelength=None):  # no
     def _to_float_or_none(value):
         try:
             return float(value)
-        except Exception:
+        except (TypeError, ValueError):
             return None
 
     numeric_pairs = [(wl, _to_float_or_none(wl)) for wl in data_by_wavelength.keys()]
@@ -432,11 +432,11 @@ def normalize_params(params: dict | None) -> dict:
             return params
     try:
         from chem_spectra.lib.converter.share import parse_params  # type: ignore
-    except Exception:
+    except ImportError:
         return params if isinstance(params, dict) else {}
     try:
         return parse_params(params)
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         return params if isinstance(params, dict) else {}
 
 
@@ -475,7 +475,7 @@ def lcms_uvvis_units_from_jdx(jdx_path: str) -> tuple[str | None, str | None]:
         with open(jdx_path, encoding="utf-8", errors="ignore") as handle:
             content = handle.read()
         return uvvis_units_from_content(content)
-    except Exception:
+    except OSError:
         return None, None
 
 

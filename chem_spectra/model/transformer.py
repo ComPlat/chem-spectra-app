@@ -375,7 +375,7 @@ class TransformerModel:
         if extraParams:
             try:
                 extras = json.loads(extraParams)
-            except Exception:
+            except ValueError:
                 extras = {}
 
         curves = []

@@ -118,7 +118,7 @@ class LCMSConverterAppComposer:
         if isinstance(integration, str):
             try:
                 integration = json.loads(integration)
-            except Exception:
+            except ValueError:
                 return True
         if isinstance(integration, dict):
             stack = integration.get("stack") if "stack" in integration else None
@@ -152,7 +152,7 @@ class LCMSConverterAppComposer:
                 for line in handle:
                     if line.startswith("##$CSLCMSMZPAGE="):
                         return line.split("=", 1)[1].strip()
-        except Exception:
+        except OSError:
             return ""
         return ""
 
@@ -239,7 +239,7 @@ class LCMSConverterAppComposer:
                 continue
             try:
                 lc_df = lcms_df_from_uvvis_jdx(path)
-            except Exception as err:
+            except (OSError, ValueError) as err:
                 logger.debug("UVVIS peak prebake: parse failed on %s: %s", path, err)
                 continue
             if lc_df is None or lc_df.empty:
@@ -255,6 +255,8 @@ class LCMSConverterAppComposer:
                     y_units=y_units,
                 )
             except Exception as err:
+                # Broad on purpose: the peak file is prebaked best-effort, and the
+                # conversion goes on from the raw inputs without it.
                 logger.warning(
                     "UVVIS peak prebake: generator raised on %s: %s", path, err,
                 )
