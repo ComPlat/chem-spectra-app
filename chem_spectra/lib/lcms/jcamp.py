@@ -3,6 +3,7 @@ peaks, integrals and edits the editor sent.
 """
 
 import json
+import logging
 import tempfile
 from typing import IO, Any
 
@@ -11,6 +12,8 @@ import pandas as pd
 from chem_spectra.lib.lcms.parse import (
     as_float, normalize_params,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _peaks_from_string(value: str) -> list[dict[str, float]]:
@@ -80,14 +83,32 @@ def _key_matches_page(key, page_idx, wavelength_value) -> bool:
     return key_num is not None and wl_num is not None and key_num == wl_num
 
 
+def _curve_index(item: dict) -> int | None:
+    """The entry's `curveIdx` (or `curve_idx`); None when it has none.
+
+    One that is not a whole number counts as not sent, so the entry can still
+    name its page by wavelength.
+    """
+    raw = item.get("curveIdx")
+    if raw is None:
+        raw = item.get("curve_idx")
+    if raw is None or raw == "":
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        logger.warning("unrecognised curveIdx=%r; treating it as not sent", raw)
+        return None
+
+
 def _curve_for_page(items, page_idx, wavelength_value) -> dict | None:
     """The first per-curve entry naming this page by `curveIdx` or wavelength."""
     for item in items:
         if not isinstance(item, dict):
             continue
-        curve_idx = item.get("curveIdx") or item.get("curve_idx")
+        curve_idx = _curve_index(item)
         curve_wl = item.get("wavelength")
-        if curve_idx is not None and int(curve_idx) == int(page_idx):
+        if curve_idx is not None and curve_idx == int(page_idx):
             return item
         if curve_wl is not None and _key_matches_page(curve_wl, page_idx, wavelength_value):
             return item
@@ -235,12 +256,19 @@ def _ordered_wavelengths(lc_df: pd.DataFrame) -> list:
 
 
 def _edit_peaks_for_page(peaks_input, page_idx, wl, selected_page_idx, x_units):
-    """This page's edited peaks, their x in the file's unit."""
-    edit_peaks = _peaks_for_page(peaks_input, page_idx, wl, selected_page_idx)
-    if not _in_minutes(x_units):
-        for peak in edit_peaks:
-            if 'x' in peak:
-                peak['x'] = peak['x'] * 60.0
+    """This page's edited peaks, their x in the file's unit.
+
+    New dicts: the request's own are left as sent. A peak whose x or y is not
+    a number is left out, as an unreadable pair in the string form is.
+    """
+    factor = 1.0 if _in_minutes(x_units) else 60.0
+    edit_peaks = []
+    for peak in _peaks_for_page(peaks_input, page_idx, wl, selected_page_idx):
+        x_val = as_float(peak.get('x'))
+        y_val = as_float(peak.get('y'))
+        if x_val is None or y_val is None:
+            continue
+        edit_peaks.append({'x': x_val * factor, 'y': y_val})
     return edit_peaks
 
 

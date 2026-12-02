@@ -383,15 +383,12 @@ class TransformerModel:
         curves = []
         cv_mode = False
         active_tcp, active_y_values = None, None
-        for idx, file in enumerate(self.multiple_files):
+        for file in self.multiple_files:
             tf = store_str_in_tmp(file.core)
             jbcv = JcampBaseConverter(tf.name, self.params)
             filename = shorten_label(file.name)
             if jbcv.typ == 'MS':
                 curves.append(_ms_overlay_curve(jbcv, filename))
-                if not xlabel:
-                    # the MS image's own labels, unless a curve gives some
-                    xlabel, ylabel = 'X (m/z)', 'Y (Relative Abundance)'
                 tf.close()
                 continue
             try:
@@ -432,10 +429,13 @@ class TransformerModel:
 
             xlabel, ylabel = _overlay_labels(
                 technique, ccp.core.label, xlabel_set, ylabel_set,
-                idx == len(self.multiple_files) - 1, xlabel, ylabel,
             )
             tf.close()
 
+        if not xlabel and any(curve.sticks for curve in curves):
+            # the MS image's own labels, unless a curve gives some; set after
+            # every file is read, so where an MS file sorts does not matter
+            xlabel, ylabel = 'X (m/z)', 'Y (Relative Abundance)'
         if not curves:
             # every file was unusable; an empty image would look like a
             # successful overlay of nothing. False refuses the request.
@@ -496,20 +496,20 @@ def _activate_cv(ccp, scale, cv_state, curve_idx):
             })
 
 
-def _overlay_labels(technique, core_label, xlabel_set, ylabel_set, is_last, xlabel, ylabel):
+def _overlay_labels(technique, core_label, xlabel_set, ylabel_set):
     """The overlay's axis labels after one more curve: its own, or, for CV,
-    every distinct label once the last file is read."""
+    every distinct CV label read so far."""
     core_label_x = core_label['x']
     core_label_y = core_label['y']
     if technique.cyclic_voltammetry:
-        # every distinct CV label, set once the last file is read
+        # every distinct CV label; joined at each CV file rather than at the
+        # last file, which may be a mass spectrum or unreadable
         if core_label_x not in xlabel_set:
             xlabel_set.append(core_label_x)
         if core_label_y not in ylabel_set:
             ylabel_set.append(core_label_y)
-        if is_last:
-            xlabel = ', '.join(xlabel_set)
-            ylabel = ', '.join(ylabel_set)
+        xlabel = ', '.join(xlabel_set)
+        ylabel = ', '.join(ylabel_set)
     elif technique.x_axis == 'chemical_shift':
         xlabel = f"Chemical shift ({core_label_x.lower()})"
         ylabel = f"Intensity ({core_label_y.lower()})"

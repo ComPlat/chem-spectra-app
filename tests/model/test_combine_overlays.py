@@ -28,6 +28,7 @@ SINGLE_BLOCK_NMR = './tests/fixtures/source/SVS-790A_13C.jdx'
 CHROMATOGRAM = './tests/fixtures/source/hplc/chromatogram.jdx'
 CV = './tests/fixtures/source/cyclicvoltammetry/RCV_LSH-R444_full+Fc.jdx'
 CV_BAGIT = './tests/fixtures/source/bagit/cv/File053_BagIt.zip'
+MS = './tests/fixtures/source/ms/svs813f1.jdx'
 
 
 def _read(path):
@@ -108,6 +109,28 @@ def test_an_index_naming_no_file_still_combines(overlays, jcamp_idx):
     tf.close()
     # 'x' parses as 0; the others name no file and draw no overlay
     assert len(overlays) == (1 if jcamp_idx == 'x' else 0)
+
+
+@pytest.mark.parametrize('names', [['a.jdx', 'b.jdx'], ['b.jdx', 'a.jdx']])
+def test_a_cv_and_ms_overlay_takes_the_cv_labels_in_either_order(
+        overlays, saved_figures, names):
+    """The MS image's labels apply only when no curve gives some. The CV
+    labels were set at the last file, so an MS file sorted after the CV one
+    left them unset and put its own in their place."""
+    _combine([_read(CV)], ['a.jdx']).close()
+    alone = _combined_axes(saved_figures)
+    _combine([_read(CV), _read(MS)], names).close()
+    mixed = _combined_axes(saved_figures)
+    assert 'm/z' not in mixed.get_xlabel()
+    assert (mixed.get_xlabel(), mixed.get_ylabel()) == (
+        alone.get_xlabel(), alone.get_ylabel())
+
+
+def test_an_ms_only_overlay_takes_the_ms_labels(overlays, saved_figures):
+    _combine([_read(MS), _read(MS)], ['a.jdx', 'b.jdx']).close()
+    axes = _combined_axes(saved_figures)
+    assert (axes.get_xlabel(), axes.get_ylabel()) == (
+        'X (m/z)', 'Y (Relative Abundance)')
 
 
 def test_an_nmr_overlay_reads_high_to_low(overlays, saved_figures):
