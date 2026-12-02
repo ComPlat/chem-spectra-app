@@ -6,6 +6,7 @@ file a header describes.
 import json
 import os
 import re
+from collections.abc import Iterator
 
 
 
@@ -134,14 +135,8 @@ def _extract_xy_from_jdx_content(content: str) -> tuple[list[float], list[float]
     return _extract_xy_from_lines(lines, data_start)
 
 
-def extract_ms_page(  # noqa: C901
-    content: str,
-    target_page=None,
-    *,
-    first_page_only: bool = False,
-) -> tuple[list[float], list[float], float | None, str | None]:
-    """Parse MS JCAMP. If ``first_page_only`` and ``target_page`` is None, return after the first spectrum block."""
-    lines = content.splitlines()
+def _threshold_from_lines(lines: list[str]) -> float | None:
+    """The `##$CSTHRESHOLD` value as a fraction; a percentage is divided by 100."""
     threshold = None
     for line in lines:
         if line.upper().startswith("##$CSTHRESHOLD"):
@@ -150,6 +145,36 @@ def extract_ms_page(  # noqa: C901
             break
     if threshold is not None and threshold > 1.0:
         threshold = threshold / 100.0
+    return threshold
+
+
+def _target_page_label(pages: list[tuple[str, list[float], list[float]]], target_page) -> str | None:
+    """The label of the page nearest a numeric target, or equal to a text one."""
+    target_label = None
+    target_val = float_from_label(target_page)
+    if target_val is not None:
+        numeric_pages = [(label, float_from_label(label), xs, ys) for label, xs, ys in pages]
+        numeric_only = [(label, v, xs, ys) for label, v, xs, ys in numeric_pages if v is not None]
+        if numeric_only:
+            target_label = min(numeric_only, key=lambda p: abs(p[1] - target_val))[0]
+    if target_label is None:
+        target_str = str(target_page).strip()
+        for label, _xs, _ys in pages:
+            if str(label).strip() == target_str:
+                target_label = label
+                break
+    return target_label
+
+
+def extract_ms_page(
+    content: str,
+    target_page=None,
+    *,
+    first_page_only: bool = False,
+) -> tuple[list[float], list[float], float | None, str | None]:
+    """Parse MS JCAMP. If ``first_page_only`` and ``target_page`` is None, return after the first spectrum block."""
+    lines = content.splitlines()
+    threshold = _threshold_from_lines(lines)
     pages: list[tuple[str, list[float], list[float]]] = []
     current_label = None
     for idx, line in enumerate(lines):
@@ -172,18 +197,7 @@ def extract_ms_page(  # noqa: C901
 
     target_label = None
     if target_page is not None:
-        target_val = float_from_label(target_page)
-        if target_val is not None:
-            numeric_pages = [(label, float_from_label(label), xs, ys) for label, xs, ys in pages]
-            numeric_only = [(label, v, xs, ys) for label, v, xs, ys in numeric_pages if v is not None]
-            if numeric_only:
-                target_label = min(numeric_only, key=lambda p: abs(p[1] - target_val))[0]
-        if target_label is None:
-            target_str = str(target_page).strip()
-            for label, _xs, _ys in pages:
-                if str(label).strip() == target_str:
-                    target_label = label
-                    break
+        target_label = _target_page_label(pages, target_page)
 
     for label, xs, ys in pages:
         if target_label is None or label == target_label:
@@ -260,7 +274,117 @@ def extract_ms_page_first_page_from_path(path: str) -> tuple[list[float], list[f
     return extract_ms_page(content, None, first_page_only=True)
 
 
-def extract_uvvis_from_peak_content(content: str, target_wavelength=None):  # noqa: C901
+def _section_page(section: str) -> float | str | None:
+    """A peak-file section's `##PAGE`: a number if it reads as one, else the text."""
+    for line in section.split("\n"):
+        if line.startswith("##PAGE="):
+            try:
+                return float(line.replace("##PAGE=", "").strip())
+            except (ValueError, AttributeError):
+                return line.replace("##PAGE=", "").strip()
+    return None
+
+
+def _section_data_lines(section: str, marker: str) -> Iterator[str]:
+    """A section's data lines: those after `marker`, up to `##END=` or `$$`."""
+    in_section = False
+    for line in section.split("\n"):
+        if marker in line.upper():
+            in_section = True
+            continue
+        if "##END=" in line or "$$" in line:
+            break
+        if in_section and line.strip() and not line.strip().startswith("##"):
+            yield line
+
+
+def _section_rows(content: str, banner: str, marker: str, parse_row) -> Iterator[tuple[float | str, list]]:
+    """`(page, rows)` for each `banner` section that names its page, in file
+    order; lines `parse_row` cannot read (it answers None) left out."""
+    for section in content.split(banner)[1:]:
+        wavelength = _section_page(section)
+        if wavelength is None:
+            continue
+        rows = [row for row in map(parse_row, _section_data_lines(section, marker)) if row is not None]
+        yield wavelength, rows
+
+
+def _trace_point(line: str) -> tuple[float, float] | None:
+    """`(x, y)` from a trace line `x, y;`."""
+    cleaned = line.replace(";", "").strip()
+    if not cleaned:
+        return None
+    parts = cleaned.split(",")
+    if len(parts) < 2:
+        return None
+    x_val = as_float(parts[0].strip())
+    y_val = as_float(parts[1].strip())
+    if x_val is None or y_val is None:
+        return None
+    return x_val, y_val
+
+
+def _edit_peak(line: str) -> dict | None:
+    """`{"x", "y"}` from a peak table line `x, y`."""
+    parts = line.strip().split(",")
+    if len(parts) < 2:
+        return None
+    x_val = as_float(parts[0].strip())
+    y_val = as_float(parts[1].strip())
+    if x_val is None or y_val is None:
+        return None
+    return {"x": x_val, "y": y_val}
+
+
+def _observed_integral(line: str) -> dict | None:
+    """`{"xL", "xU", "area"}` from an integrals line `(xL, xU, area, ...)`."""
+    cleaned = line.strip().replace("(", "").replace(")", "")
+    parts = cleaned.split(",")
+    if len(parts) < 3:
+        return None
+    x_left = as_float(parts[0].strip())
+    x_right = as_float(parts[1].strip())
+    area = as_float(parts[2].strip())
+    if x_left is None or x_right is None or area is None:
+        return None
+    return {"xL": x_left, "xU": x_right, "area": area}
+
+
+def uvvis_peak_traces(content: str) -> Iterator[tuple[float | str, list[float], list[float]]]:
+    """`(page, xs, ys)` for each UV/Vis trace section of a peak file, in file order."""
+    for wavelength, points in _section_rows(
+            content, "$$ === CHEMSPECTRA UVVIS PEAK TABLE ===", "##DATA TABLE=", _trace_point):
+        yield wavelength, [x for x, _ in points], [y for _, y in points]
+
+
+def _rows_by_page(content: str, banner: str, marker: str, parse_row) -> dict:
+    """Each `banner` section's rows by page; sections without rows left out."""
+    rows_by_page = {}
+    for wavelength, rows in _section_rows(content, banner, marker, parse_row):
+        if rows:
+            rows_by_page[wavelength] = rows
+    return rows_by_page
+
+
+def _uvvis_page_key(data_by_wavelength: dict, target_wavelength):
+    """The page to show: the target, else the page nearest it, else the lowest."""
+    numeric_pairs = [(wl, as_float(wl)) for wl in data_by_wavelength.keys()]
+    numeric_only = [(w, v) for w, v in numeric_pairs if v is not None]
+
+    wl_key = None
+    if target_wavelength is not None:
+        if target_wavelength in data_by_wavelength:
+            wl_key = target_wavelength
+        else:
+            target_val = as_float(target_wavelength)
+            if target_val is not None and numeric_only:
+                wl_key = min(numeric_only, key=lambda p: abs(p[1] - target_val))[0]
+    if wl_key is None:
+        wl_key = min(numeric_only, key=lambda p: p[1])[0] if numeric_only else list(data_by_wavelength.keys())[0]
+    return wl_key
+
+
+def extract_uvvis_from_peak_content(content: str, target_wavelength=None):
     if "CHEMSPECTRA UVVIS PEAK TABLE" not in content:
         return None
     try:
@@ -268,133 +392,21 @@ def extract_uvvis_from_peak_content(content: str, target_wavelength=None):  # no
     except ImportError:
         return None
 
-    data_by_wavelength = {}
-    peaks_by_wavelength = {}
-    integrations_by_wavelength = {}
-
-    sections = content.split("$$ === CHEMSPECTRA UVVIS PEAK TABLE ===")
-    for section in sections[1:]:
-        wavelength: float | str | None = None
-        for line in section.split("\n"):
-            if line.startswith("##PAGE="):
-                try:
-                    wavelength = float(line.replace("##PAGE=", "").strip())
-                except (ValueError, AttributeError):
-                    wavelength = line.replace("##PAGE=", "").strip()
-                break
-        if wavelength is None:
-            continue
-
-        trace_xs = []
-        trace_ys = []
-        in_data_section = False
-        for line in section.split("\n"):
-            if "##DATA TABLE=" in line.upper():
-                in_data_section = True
-                continue
-            if "##END=" in line or "$$" in line:
-                break
-            if in_data_section and line.strip() and not line.strip().startswith("##"):
-                cleaned = line.replace(";", "").strip()
-                if not cleaned:
-                    continue
-                parts = cleaned.split(",")
-                if len(parts) >= 2:
-                    x_val = as_float(parts[0].strip())
-                    y_val = as_float(parts[1].strip())
-                    if x_val is not None and y_val is not None:
-                        trace_xs.append(x_val)
-                        trace_ys.append(y_val)
-
-        if trace_xs and trace_ys:
-            data_by_wavelength[wavelength] = (trace_xs, trace_ys)
-
-    edit_sections = content.split("$$ === CHEMSPECTRA PEAK TABLE EDIT ===")
-    for section in edit_sections[1:]:
-        wavelength = None
-        for line in section.split("\n"):
-            if line.startswith("##PAGE="):
-                try:
-                    wavelength = float(line.replace("##PAGE=", "").strip())
-                except (ValueError, AttributeError):
-                    wavelength = line.replace("##PAGE=", "").strip()
-                break
-        if wavelength is None:
-            continue
-
-        peaks = []
-        in_peak_section = False
-        for line in section.split("\n"):
-            if "##PEAKTABLE=" in line.upper():
-                in_peak_section = True
-                continue
-            if "##END=" in line or "$$" in line:
-                break
-            if in_peak_section and line.strip() and not line.strip().startswith("##"):
-                parts = line.strip().split(",")
-                if len(parts) >= 2:
-                    x_val = as_float(parts[0].strip())
-                    y_val = as_float(parts[1].strip())
-                    if x_val is not None and y_val is not None:
-                        peaks.append({"x": x_val, "y": y_val})
-        if peaks:
-            peaks_by_wavelength[wavelength] = peaks
-
-    intg_sections = content.split("$$ === CHEMSPECTRA INTEGRALS AND MULTIPLETS ===")
-    for section in intg_sections[1:]:
-        wavelength = None
-        for line in section.split("\n"):
-            if line.startswith("##PAGE="):
-                try:
-                    wavelength = float(line.replace("##PAGE=", "").strip())
-                except (ValueError, AttributeError):
-                    wavelength = line.replace("##PAGE=", "").strip()
-                break
-        if wavelength is None:
-            continue
-
-        integrations = []
-        in_intg_section = False
-        for line in section.split("\n"):
-            if "##$OBSERVEDINTEGRALS=" in line.upper():
-                in_intg_section = True
-                continue
-            if "##END=" in line or "$$" in line:
-                break
-            if in_intg_section and line.strip() and not line.strip().startswith("##"):
-                cleaned = line.strip().replace("(", "").replace(")", "")
-                parts = cleaned.split(",")
-                if len(parts) >= 3:
-                    x_left = as_float(parts[0].strip())
-                    x_right = as_float(parts[1].strip())
-                    area = as_float(parts[2].strip())
-                    if x_left is not None and x_right is not None and area is not None:
-                        integrations.append({"xL": x_left, "xU": x_right, "area": area})
-        if integrations:
-            integrations_by_wavelength[wavelength] = integrations
+    data_by_wavelength = {
+        wavelength: (trace_xs, trace_ys)
+        for wavelength, trace_xs, trace_ys in uvvis_peak_traces(content)
+        if trace_xs and trace_ys
+    }
+    peaks_by_wavelength = _rows_by_page(
+        content, "$$ === CHEMSPECTRA PEAK TABLE EDIT ===", "##PEAKTABLE=", _edit_peak)
+    integrations_by_wavelength = _rows_by_page(
+        content, "$$ === CHEMSPECTRA INTEGRALS AND MULTIPLETS ===", "##$OBSERVEDINTEGRALS=",
+        _observed_integral)
 
     if not data_by_wavelength:
         return None
 
-    def _to_float_or_none(value):
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
-
-    numeric_pairs = [(wl, _to_float_or_none(wl)) for wl in data_by_wavelength.keys()]
-    numeric_only = [p for p in numeric_pairs if p[1] is not None]
-
-    wl_key = None
-    if target_wavelength is not None:
-        if target_wavelength in data_by_wavelength:
-            wl_key = target_wavelength
-        else:
-            target_val = _to_float_or_none(target_wavelength)
-            if target_val is not None and numeric_only:
-                wl_key = min(numeric_only, key=lambda p: abs(p[1] - target_val))[0]
-    if wl_key is None:
-        wl_key = min(numeric_only, key=lambda p: p[1])[0] if numeric_only else list(data_by_wavelength.keys())[0]
+    wl_key = _uvvis_page_key(data_by_wavelength, target_wavelength)
 
     raw_xs, raw_ys = data_by_wavelength[wl_key]
     xs = np.asarray(raw_xs, float)

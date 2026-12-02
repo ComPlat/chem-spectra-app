@@ -7,7 +7,11 @@ import os
 import tempfile
 from pathlib import Path
 
+import matplotlib.path as mpath
+import numpy as np
+from matplotlib.ticker import MultipleLocator
 
+from chem_spectra.lib.shared.calc import cal_slope, get_curve_endpoint
 from chem_spectra.lib.lcms.parse import (
     as_float, classify_lcms_content, extract_ms_page, extract_ms_page_first_page_from_path, extract_ms_peaks_from_param, extract_uvvis_from_peak_content, float_from_label, format_ms_page_label, format_rt_label, format_wavelength_label, mz_page_param_explicit, normalize_params, uvvis_units_from_content,
 )
@@ -92,14 +96,8 @@ def _write_named_file(content: bytes, filename: str) -> NamedFile:
     return NamedFile(fp, tmp_dir)
 
 
-@drawing()
-def lcms_preview_image_from_jdx_files(  # noqa: C901
-    jdx_files: list,
-    params: dict | None = None,
-) -> NamedFile | None:
-    """Build LC/MS preview PNG."""
-    if not jdx_files:
-        return None
+def _jdx_paths(jdx_files: list) -> list[str]:
+    """The paths of the inputs: strings as given, files by their name."""
     paths: list[str] = []
     for entry in jdx_files:
         if isinstance(entry, str):
@@ -108,44 +106,26 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
             path = getattr(entry, "name", None)
             if path:
                 paths.append(path)
-    if not paths:
-        return None
+    return paths
 
-    normalized_params = normalize_params(params)
-    uvvis_wavelength = normalized_params.get("lcms_uvvis_wavelength")
-    mz_page = normalized_params.get("lcms_mz_page")
-    mz_page_data = normalized_params.get("lcms_mz_page_data")
-    ms_threshold_from_param = as_float(normalized_params.get("thres"))
-    selected_ms_peaks = extract_ms_peaks_from_param(mz_page_data)
 
-    # Chosen by content, not by name. The paths are temporary copies named
-    # `tmp` + eight random characters + the upload's name, and a name match
-    # on "mz" took a TIC for the mass spectrum whenever those characters, or
-    # the upload's own name, held "mz" -- and drew the TIC as one.
-    peak_path = None
+def _first_path(paths: list[str], matches, skip: str | None = None) -> str | None:
+    """The first readable path, other than `skip`, whose content `matches`."""
     for path in paths:
-        try:
-            with open(path, encoding="utf-8", errors="ignore") as handle:
-                content = handle.read()
-            if "CHEMSPECTRA UVVIS PEAK TABLE" in content:
-                peak_path = path
-                break
-        except OSError:
-            continue
-
-    mz_path = None
-    for path in paths:
-        if path == peak_path:
+        if path == skip:
             continue
         try:
             with open(path, encoding="utf-8", errors="ignore") as handle:
                 content = handle.read()
-            if classify_lcms_content(content) == "mz":
-                mz_path = path
-                break
+            if matches(content):
+                return path
         except OSError:
             continue
+    return None
 
+
+def _read_uvvis(peak_path: str | None, uvvis_wavelength):
+    """`(trace, label, x units)` of the peak file's chosen wavelength; Nones without one."""
     uvvis_data = None
     uvvis_label = None
     uvvis_x_units = None
@@ -159,7 +139,11 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
                 uvvis_x_units, _ = uvvis_units_from_content(uvvis_content)
         except OSError:
             uvvis_data = None
+    return uvvis_data, uvvis_label, uvvis_x_units
 
+
+def _read_ms(mz_path: str | None, mz_page, selected_ms_peaks):
+    """`(spectrum, threshold, page label, RT, RT label)` of the mass spectrum to draw."""
     ms_data = None
     ms_threshold = None
     ms_page_label = format_ms_page_label(mz_page)
@@ -186,195 +170,234 @@ def lcms_preview_image_from_jdx_files(  # noqa: C901
                     ms_rt_label = format_rt_label(ms_rt)
         except OSError:
             ms_data = None
+    return ms_data, ms_threshold, ms_page_label, ms_rt, ms_rt_label
 
-    active_ms_threshold = ms_threshold_from_param
+
+def _active_ms_threshold(from_param: float | None, from_file: float | None) -> float:
+    """The relative cut for the MS sticks: the request's, else the file's, else 5%."""
+    active_ms_threshold = from_param
     if active_ms_threshold is None or active_ms_threshold <= 0.0:
-        active_ms_threshold = ms_threshold
+        active_ms_threshold = from_file
     if active_ms_threshold is not None and active_ms_threshold > 1.0:
         active_ms_threshold = active_ms_threshold / 100.0
     if active_ms_threshold is None or active_ms_threshold <= 0.0:
         # Default to 5% when threshold is missing/uninitialized.
         active_ms_threshold = 0.05
-    active_ms_threshold = max(0.0, min(1.0, active_ms_threshold))
+    return max(0.0, min(1.0, active_ms_threshold))
+
+
+def _shade_integrations(uvvis_ax, xs_min, ys, integrations, x_scale) -> None:
+    """Fill each integral between the trace and its baseline."""
+    for itg in integrations:
+        x_left = itg["xL"] * x_scale
+        x_right = itg["xU"] * x_scale
+        i_left, i_right = get_curve_endpoint(xs_min, ys, x_left, x_right)
+        cxs = xs_min[i_left:i_right]
+        cys = ys[i_left:i_right]
+        if len(cxs) > 0 and len(cys) > 0:
+            slope = cal_slope(cxs[0], cys[0], cxs[len(cxs) - 1], cys[len(cys) - 1])
+            last_y = cys[0]
+            last_x = cxs[0]
+            aucys = [last_y]
+            for i in range(1, len(cys)):
+                curr_x = cxs[i]
+                curr_y = slope * (curr_x - last_x) + last_y
+                aucys.append(curr_y)
+                last_x = curr_x
+                last_y = curr_y
+            uvvis_ax.fill_between(cxs, y1=cys, y2=aucys, alpha=0.2, color="#FF0000")
+
+
+def _limit_uvvis_axes(uvvis_ax, xs_min, ys) -> None:
+    """Fit x to the trace, one-minute ticks, and y with room for the labels."""
+    if xs_min.size:
+        x_min, x_max = float(np.min(xs_min)), float(np.max(xs_min))
+    else:
+        x_min, x_max = 0.0, 1.0
+    if ys.size:
+        y_min, y_max = float(np.min(ys)), float(np.max(ys))
+    else:
+        y_min, y_max = 0.0, 1.0
+    h = max(y_max - y_min, 1.0)
+    uvvis_ax.set_xlim(x_min, x_max)
+    uvvis_ax.xaxis.set_major_locator(MultipleLocator(1.0))
+    uvvis_ax.set_ylim(y_min - h * 0.05, y_max + h * 0.15)
+
+
+def _draw_uvvis_panel(uvvis_ax, uvvis_data, uvvis_x_units, uvvis_label, ms_rt, ms_rt_label) -> None:
+    """The chromatogram with its edited peaks and integrals, and where the MS was taken."""
+    xs, ys, edit_peaks, integrations, _wl = uvvis_data
+    x_scale = 1.0 if (uvvis_x_units and "MINUTE" in uvvis_x_units.upper()) else (1.0 / 60.0)
+    xs_min = xs * x_scale
+    uvvis_ax.plot(xs_min, ys)
+
+    if edit_peaks:
+        path_data = [
+            (mpath.Path.MOVETO, (0, 5)),
+            (mpath.Path.LINETO, (0, 20)),
+        ]
+        codes, verts = zip(*path_data, strict=True)
+        marker = mpath.Path(verts, codes)
+        x_peaks = [p["x"] * x_scale for p in edit_peaks]
+        y_peaks = [p["y"] for p in edit_peaks]
+        uvvis_ax.plot(
+            x_peaks,
+            y_peaks,
+            "r",
+            ls="",
+            marker=marker,
+            markersize=50,
+        )
+
+    if integrations:
+        _shade_integrations(uvvis_ax, xs_min, ys, integrations, x_scale)
+
+    uvvis_ax.set_xlabel("X (Retention Time, min)", fontsize=18)
+    uvvis_ax.set_ylabel("Y (Detector Signal)", fontsize=18)
+    uvvis_ax.grid(False)
+    _limit_uvvis_axes(uvvis_ax, xs_min, ys)
+    if uvvis_label:
+        uvvis_ax.text(
+            0.98,
+            0.98,
+            uvvis_label,
+            ha="right",
+            va="top",
+            transform=uvvis_ax.transAxes,
+        )
+    if ms_rt is not None:
+        uvvis_ax.axvline(ms_rt, color="#777777", linestyle="--", linewidth=1, alpha=0.7)
+        if ms_rt_label:
+            uvvis_ax.text(
+                0.02,
+                0.98,
+                f"MS RT {ms_rt_label}",
+                ha="left",
+                va="top",
+                transform=uvvis_ax.transAxes,
+                fontsize=12,
+                color="#555555",
+            )
+
+
+def _bar_sticks(ms_ax, xs, ys, threshold, uncut_color) -> None:
+    """Sticks at or above `threshold` of the highest in blue, the rest grey;
+    all in `uncut_color` when there is nothing to cut."""
+    if threshold is not None and ys:
+        cut = max(ys) * threshold
+        xs_blue = []
+        ys_blue = []
+        xs_grey = []
+        ys_grey = []
+        for x, y in zip(xs, ys, strict=False):
+            if y >= cut:
+                xs_blue.append(x)
+                ys_blue.append(y)
+            else:
+                xs_grey.append(x)
+                ys_grey.append(y)
+        if xs_grey:
+            ms_ax.bar(xs_grey, ys_grey, width=0, edgecolor="#dddddd")
+        if xs_blue:
+            ms_ax.bar(xs_blue, ys_blue, width=0, edgecolor="#1f77b4")
+    else:
+        ms_ax.bar(xs, ys, width=0, edgecolor=uncut_color)
+
+
+def _draw_ms_panel(ms_ax, ms_data, selected_ms_peaks, threshold, ms_rt_label, ms_page_label) -> None:
+    """The file's mass spectrum and the peaks the ELN sent, and which page it is."""
+    ms_panel_xs: list[float] = []
+    if ms_data is not None and ms_data[0]:
+        ms_xs, ms_ys, _ms_threshold, _page = ms_data
+        _bar_sticks(ms_ax, ms_xs, ms_ys, threshold, "#dddddd")
+        ms_panel_xs.extend(ms_xs)
+
+    if selected_ms_peaks:
+        peak_xs = [mz for mz, _ in selected_ms_peaks]
+        peak_ys = [intensity for _, intensity in selected_ms_peaks]
+        _bar_sticks(ms_ax, peak_xs, peak_ys, threshold, "#1f77b4")
+        ms_panel_xs.extend(peak_xs)
+    ms_ax.set_xlabel("X (m/z)", fontsize=18)
+    ms_ax.set_ylabel("Y (Relative Abundance)", fontsize=18)
+    ms_ax.grid(False)
+    if ms_panel_xs:
+        ms_ax.set_xlim(min(ms_panel_xs), max(ms_panel_xs))
+        ms_ax.margins(x=0)
+    if ms_rt_label:
+        ms_ax.text(
+            0.98,
+            0.98,
+            f"RT {ms_rt_label}",
+            ha="right",
+            va="top",
+            transform=ms_ax.transAxes,
+        )
+    elif ms_page_label:
+        ms_ax.text(
+            0.98,
+            0.98,
+            f"page {ms_page_label}",
+            ha="right",
+            va="top",
+            transform=ms_ax.transAxes,
+        )
+
+
+def _unavailable(ax, text: str) -> None:
+    """A blank panel saying what is missing."""
+    ax.text(0.5, 0.5, text, ha="center", va="center", transform=ax.transAxes)
+    ax.set_axis_off()
+
+
+@drawing()
+def lcms_preview_image_from_jdx_files(
+    jdx_files: list,
+    params: dict | None = None,
+) -> NamedFile | None:
+    """Build LC/MS preview PNG."""
+    if not jdx_files:
+        return None
+    paths = _jdx_paths(jdx_files)
+    if not paths:
+        return None
+
+    normalized_params = normalize_params(params)
+    uvvis_wavelength = normalized_params.get("lcms_uvvis_wavelength")
+    mz_page = normalized_params.get("lcms_mz_page")
+    mz_page_data = normalized_params.get("lcms_mz_page_data")
+    ms_threshold_from_param = as_float(normalized_params.get("thres"))
+    selected_ms_peaks = extract_ms_peaks_from_param(mz_page_data)
+
+    # Chosen by content, not by name. The paths are temporary copies named
+    # `tmp` + eight random characters + the upload's name, and a name match
+    # on "mz" took a TIC for the mass spectrum whenever those characters, or
+    # the upload's own name, held "mz" -- and drew the TIC as one.
+    peak_path = _first_path(paths, lambda content: "CHEMSPECTRA UVVIS PEAK TABLE" in content)
+    mz_path = _first_path(
+        paths, lambda content: classify_lcms_content(content) == "mz", skip=peak_path)
+
+    uvvis_data, uvvis_label, uvvis_x_units = _read_uvvis(peak_path, uvvis_wavelength)
+    ms_data, ms_threshold, ms_page_label, ms_rt, ms_rt_label = _read_ms(
+        mz_path, mz_page, selected_ms_peaks)
+
+    active_ms_threshold = _active_ms_threshold(ms_threshold_from_param, ms_threshold)
     has_uvvis = uvvis_data is not None
     has_ms = (ms_data is not None and ms_data[0]) or bool(selected_ms_peaks)
     if not (has_uvvis or has_ms):
-        return None
-
-    try:
-        import matplotlib.path as mpath  # type: ignore
-        from matplotlib.ticker import MultipleLocator  # type: ignore
-        import numpy as np  # type: ignore
-        from chem_spectra.lib.shared.calc import get_curve_endpoint, cal_slope
-    except ImportError:
         return None
 
     fig, axes = new_figure(2, 1)
     uvvis_ax, ms_ax = axes
 
     if uvvis_data is not None:
-        xs, ys, edit_peaks, integrations, _wl = uvvis_data
-        x_scale = 1.0 if (uvvis_x_units and "MINUTE" in uvvis_x_units.upper()) else (1.0 / 60.0)
-        xs_min = xs * x_scale
-        uvvis_ax.plot(xs_min, ys)
-
-        if edit_peaks:
-            path_data = [
-                (mpath.Path.MOVETO, (0, 5)),
-                (mpath.Path.LINETO, (0, 20)),
-            ]
-            codes, verts = zip(*path_data, strict=True)
-            marker = mpath.Path(verts, codes)
-            x_peaks = [p["x"] * x_scale for p in edit_peaks]
-            y_peaks = [p["y"] for p in edit_peaks]
-            uvvis_ax.plot(
-                x_peaks,
-                y_peaks,
-                "r",
-                ls="",
-                marker=marker,
-                markersize=50,
-            )
-
-        if integrations:
-            y_max = float(np.max(ys))
-            y_min = float(np.min(ys))
-            h = max(y_max - y_min, 1.0)
-            for itg in integrations:
-                x_left = itg["xL"] * x_scale
-                x_right = itg["xU"] * x_scale
-                i_left, i_right = get_curve_endpoint(xs_min, ys, x_left, x_right)
-                cxs = xs_min[i_left:i_right]
-                cys = ys[i_left:i_right]
-                if len(cxs) > 0 and len(cys) > 0:
-                    slope = cal_slope(cxs[0], cys[0], cxs[len(cxs) - 1], cys[len(cys) - 1])
-                    last_y = cys[0]
-                    last_x = cxs[0]
-                    aucys = [last_y]
-                    for i in range(1, len(cys)):
-                        curr_x = cxs[i]
-                        curr_y = slope * (curr_x - last_x) + last_y
-                        aucys.append(curr_y)
-                        last_x = curr_x
-                        last_y = curr_y
-                    uvvis_ax.fill_between(cxs, y1=cys, y2=aucys, alpha=0.2, color="#FF0000")
-
-        uvvis_ax.set_xlabel("X (Retention Time, min)", fontsize=18)
-        uvvis_ax.set_ylabel("Y (Detector Signal)", fontsize=18)
-        uvvis_ax.grid(False)
-        if xs_min.size:
-            x_min, x_max = float(np.min(xs_min)), float(np.max(xs_min))
-        else:
-            x_min, x_max = 0.0, 1.0
-        if ys.size:
-            y_min, y_max = float(np.min(ys)), float(np.max(ys))
-        else:
-            y_min, y_max = 0.0, 1.0
-        h = max(y_max - y_min, 1.0)
-        uvvis_ax.set_xlim(x_min, x_max)
-        uvvis_ax.xaxis.set_major_locator(MultipleLocator(1.0))
-        uvvis_ax.set_ylim(y_min - h * 0.05, y_max + h * 0.15)
-        if uvvis_label:
-            uvvis_ax.text(
-                0.98,
-                0.98,
-                uvvis_label,
-                ha="right",
-                va="top",
-                transform=uvvis_ax.transAxes,
-            )
-        if ms_rt is not None:
-            uvvis_ax.axvline(ms_rt, color="#777777", linestyle="--", linewidth=1, alpha=0.7)
-            if ms_rt_label:
-                uvvis_ax.text(
-                    0.02,
-                    0.98,
-                    f"MS RT {ms_rt_label}",
-                    ha="left",
-                    va="top",
-                    transform=uvvis_ax.transAxes,
-                    fontsize=12,
-                    color="#555555",
-                )
+        _draw_uvvis_panel(uvvis_ax, uvvis_data, uvvis_x_units, uvvis_label, ms_rt, ms_rt_label)
     else:
-        uvvis_ax.text(0.5, 0.5, "UVVIS unavailable", ha="center", va="center", transform=uvvis_ax.transAxes)
-        uvvis_ax.set_axis_off()
+        _unavailable(uvvis_ax, "UVVIS unavailable")
 
     if has_ms:
-        ms_panel_xs: list[float] = []
-        if ms_data is not None and ms_data[0]:
-            ms_xs, ms_ys, _ms_threshold, _page = ms_data
-            if active_ms_threshold is not None and ms_ys:
-                cut = max(ms_ys) * active_ms_threshold
-                ms_xs_blue = []
-                ms_ys_blue = []
-                ms_xs_grey = []
-                ms_ys_grey = []
-                for ms_x, ms_y in zip(ms_xs, ms_ys, strict=False):
-                    if ms_y >= cut:
-                        ms_xs_blue.append(ms_x)
-                        ms_ys_blue.append(ms_y)
-                    else:
-                        ms_xs_grey.append(ms_x)
-                        ms_ys_grey.append(ms_y)
-                if ms_xs_grey:
-                    ms_ax.bar(ms_xs_grey, ms_ys_grey, width=0, edgecolor="#dddddd")
-                if ms_xs_blue:
-                    ms_ax.bar(ms_xs_blue, ms_ys_blue, width=0, edgecolor="#1f77b4")
-            else:
-                ms_ax.bar(ms_xs, ms_ys, width=0, edgecolor="#dddddd")
-            ms_panel_xs.extend(ms_xs)
-
-        if selected_ms_peaks:
-            peak_xs = [mz for mz, _ in selected_ms_peaks]
-            peak_ys = [intensity for _, intensity in selected_ms_peaks]
-            if active_ms_threshold is not None and peak_ys:
-                cut = max(peak_ys) * active_ms_threshold
-                peak_xs_blue = []
-                peak_ys_blue = []
-                peak_xs_grey = []
-                peak_ys_grey = []
-                for peak_x, peak_y in zip(peak_xs, peak_ys, strict=False):
-                    if peak_y >= cut:
-                        peak_xs_blue.append(peak_x)
-                        peak_ys_blue.append(peak_y)
-                    else:
-                        peak_xs_grey.append(peak_x)
-                        peak_ys_grey.append(peak_y)
-                if peak_xs_grey:
-                    ms_ax.bar(peak_xs_grey, peak_ys_grey, width=0, edgecolor="#dddddd")
-                if peak_xs_blue:
-                    ms_ax.bar(peak_xs_blue, peak_ys_blue, width=0, edgecolor="#1f77b4")
-            else:
-                ms_ax.bar(peak_xs, peak_ys, width=0, edgecolor="#1f77b4")
-            ms_panel_xs.extend(peak_xs)
-        ms_ax.set_xlabel("X (m/z)", fontsize=18)
-        ms_ax.set_ylabel("Y (Relative Abundance)", fontsize=18)
-        ms_ax.grid(False)
-        if ms_panel_xs:
-            ms_ax.set_xlim(min(ms_panel_xs), max(ms_panel_xs))
-            ms_ax.margins(x=0)
-        if ms_rt_label:
-            ms_ax.text(
-                0.98,
-                0.98,
-                f"RT {ms_rt_label}",
-                ha="right",
-                va="top",
-                transform=ms_ax.transAxes,
-            )
-        elif ms_page_label:
-            ms_ax.text(
-                0.98,
-                0.98,
-                f"page {ms_page_label}",
-                ha="right",
-                va="top",
-                transform=ms_ax.transAxes,
-            )
+        _draw_ms_panel(ms_ax, ms_data, selected_ms_peaks, active_ms_threshold, ms_rt_label, ms_page_label)
     else:
-        ms_ax.text(0.5, 0.5, "MS unavailable", ha="center", va="center", transform=ms_ax.transAxes)
-        ms_ax.set_axis_off()
+        _unavailable(ms_ax, "MS unavailable")
 
     fig.tight_layout()
     preview_base = _lcms_preview_basename(paths, params)

@@ -269,7 +269,65 @@ class LCMSConverterAppComposer:
             self._image = None
             return
 
-    def tf_jcamp(self):  # noqa: C901
+    def _refresh_title(self):
+        """The rewritten peak file's title: the upload's name without its suffixes."""
+        title = self.params.get('fname', 'lc_ms_spectrum')
+        if title:
+            title = title.replace('.jdx', '').replace('.edit', '').replace('.peak', '')
+        else:
+            title = 'lc_ms_spectrum'
+        return title
+
+    def _refresh_frame(self, jdx_file):
+        """`(frame, units path)`: the chromatogram to rewrite, from the peak
+        file, else from it as a UV/Vis trace, else from another input's."""
+        lc_df = lcms_df_from_peak_jdx(jdx_file.name)
+        units_path = jdx_file.name
+        if lc_df is None or lc_df.empty:
+            lc_df = lcms_df_from_uvvis_jdx(jdx_file.name)
+        if (lc_df is None or lc_df.empty) and self.data:
+            for candidate in self.data:
+                if candidate is jdx_file:
+                    continue
+                maybe_df = lcms_df_from_uvvis_jdx(candidate.name)
+                if maybe_df is not None and not maybe_df.empty:
+                    lc_df = maybe_df
+                    units_path = candidate.name
+                    break
+        return lc_df, units_path
+
+    def _refresh_units(self, units_path):
+        """`(x units, y units)` of the trace, a missing one from another UV/Vis input."""
+        x_units, y_units = lcms_uvvis_units_from_jdx(units_path)
+        if not x_units or not y_units:
+            for candidate in self.data:
+                candidate_path = getattr(candidate, 'name', None)
+                if not candidate_path or candidate_path == units_path:
+                    continue
+                if not self._is_uvvis_source(candidate):
+                    continue
+                src_x, src_y = lcms_uvvis_units_from_jdx(candidate_path)
+                x_units = x_units or src_x
+                y_units = y_units or src_y
+                if x_units and y_units:
+                    break
+        return x_units, y_units
+
+    def _put_refreshed(self, jdx_file, new_file) -> None:
+        """Put the rewritten peak file in `jdx_file`'s place, or first, and redraw."""
+        replaced = False
+        for idx, existing in enumerate(self.data):
+            if existing is jdx_file:
+                self.data[idx] = new_file
+                replaced = True
+                break
+        if not replaced:
+            self.data.insert(0, new_file)
+        preview = lcms_preview_image_from_jdx_files(self.data, self.params)
+        if preview:
+            self._image = preview
+
+    def tf_jcamp(self):
         if not self.data:
             return None
         
@@ -279,38 +337,10 @@ class LCMSConverterAppComposer:
                 jdx_file = self.data[0]
             
             if jdx_file:
-                lc_df = lcms_df_from_peak_jdx(jdx_file.name)
-                units_path = jdx_file.name
-                if lc_df is None or lc_df.empty:
-                    lc_df = lcms_df_from_uvvis_jdx(jdx_file.name)
-                if (lc_df is None or lc_df.empty) and self.data:
-                    for candidate in self.data:
-                        if candidate is jdx_file:
-                            continue
-                        maybe_df = lcms_df_from_uvvis_jdx(candidate.name)
-                        if maybe_df is not None and not maybe_df.empty:
-                            lc_df = maybe_df
-                            units_path = candidate.name
-                            break
+                lc_df, units_path = self._refresh_frame(jdx_file)
                 if lc_df is not None and not lc_df.empty:
-                    title = self.params.get('fname', 'lc_ms_spectrum')
-                    if title:
-                        title = title.replace('.jdx', '').replace('.edit', '').replace('.peak', '')
-                    else:
-                        title = 'lc_ms_spectrum'
-                    x_units, y_units = lcms_uvvis_units_from_jdx(units_path)
-                    if not x_units or not y_units:
-                        for candidate in self.data:
-                            candidate_path = getattr(candidate, 'name', None)
-                            if not candidate_path or candidate_path == units_path:
-                                continue
-                            if not self._is_uvvis_source(candidate):
-                                continue
-                            src_x, src_y = lcms_uvvis_units_from_jdx(candidate_path)
-                            x_units = x_units or src_x
-                            y_units = y_units or src_y
-                            if x_units and y_units:
-                                break
+                    title = self._refresh_title()
+                    x_units, y_units = self._refresh_units(units_path)
                     new_file = lcms_uvvis_peak_jcamp_from_df(
                         lc_df,
                         title,
@@ -319,17 +349,7 @@ class LCMSConverterAppComposer:
                         y_units=y_units,
                     )
                     if new_file:
-                        replaced = False
-                        for idx, existing in enumerate(self.data):
-                            if existing is jdx_file:
-                                self.data[idx] = new_file
-                                replaced = True
-                                break
-                        if not replaced:
-                            self.data.insert(0, new_file)
-                        preview = lcms_preview_image_from_jdx_files(self.data, self.params)
-                        if preview:
-                            self._image = preview
+                        self._put_refreshed(jdx_file, new_file)
                         self._peaks_applied = True
                         return new_file
             self._peaks_applied = True

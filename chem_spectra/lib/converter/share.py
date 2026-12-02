@@ -87,83 +87,50 @@ def _is_placeholder_solvent_name(solvent_name):
     return solvent_name.strip().upper() in ['', '- - -', 'AUTO-OFFSET']
 
 
-def _solvent_config(ncl, solvent_name):  # noqa: C901
-    """(name, reference value, search windows) for a known solvent, or None.
+def _window(peak, delta):
+    """The search window `delta` either side of `peak`."""
+    return (peak - delta, peak + delta)
 
-    One window per solvent signal the editor offers as a reference in
-    `react-spectra-editor`'s `list_shift.js`, whose names and values these
-    follow: acetone-d6 and acetonitrile-d3 each show two carbons in 13C.
-    """
+
+# One row per solvent the editor offers as a reference in
+# `react-spectra-editor`'s `list_shift.js`, whose names and values these
+# follow: acetone-d6 and acetonitrile-d3 each show two carbons in 13C.
+# (name fragments, name, reference value, search windows); the first row
+# whose fragment the solvent name holds wins, so order matters.
+_SOLVENTS = {
+    '13C': (
+        (('acetone',), 'Acetone-d6 (sep)', 29.84, ((27.0, 33.0), (203.7, 209.7))),
+        (('dmso',), 'DMSO-d6', 39.52, (_window(39.52, 3),)),
+        (('methanol-d4', 'meod'), 'Methanol-d4 (sep)', 49.00, (_window(49.00, 5),)),
+        (('dichloromethane-d2',), 'Dichloromethane-d2 (quin)', 53.84, (_window(53.84, 3),)),
+        (('acetonitrile-d3',), 'Acetonitrile-d3 (sep)', 1.32,
+         (_window(1.32, 3), _window(118.26, 3))),
+        (('benzene',), 'Benzene (t)', 128.06, (_window(128.06, 3),)),
+        (('chloroform-d', 'cdcl3'), 'Chloroform-d (t)', 77.16, (_window(77.16, 3),)),
+    ),
+    '1H': (
+        (('acetonitrile',), 'Acetonitrile-d3 (quin)', 1.94, (_window(1.94, 0.05),)),
+        (('acetone',), 'Acetone-d6 (quin)', 2.05, (_window(2.05, 0.05),)),
+        (('benzene',), 'Benzene (s)', 7.16, (_window(7.16, 0.01),)),
+        (('deuterium', 'd2o'), 'D2O (s)', 4.79, (_window(4.79, 0.01),)),
+        (('dichloromethane',), 'Dichloromethane-d2 (t)', 5.32, (_window(5.32, 0.01),)),
+        (('dmso',), 'DMSO-d6 (quin)', 2.50, (_window(2.50, 0.02),)),
+        (('methanol-d4', 'meod'), 'Methanol-d4 (quin)', 3.31,
+         (_window(3.31, 0.02), _window(4.87, 0.05))),
+        (('chloroform-d', 'cdcl3'), 'Chloroform-d (s)', 7.26, (_window(7.26, 0.01),)),
+    ),
+}
+
+
+def _solvent_config(ncl, solvent_name):
+    """(name, reference value, search windows) for a known solvent, or None."""
     if _is_placeholder_solvent_name(solvent_name):
         return None
 
     solvent_name = solvent_name.lower()
-
-    if ncl == '13C':
-        if 'acetone' in solvent_name:
-            return ('Acetone-d6 (sep)', '29.84', [(27.0, 33.0), (203.7, 209.7)])
-        if 'dmso' in solvent_name:
-            peak = 39.52
-            delta = 3
-            return ('DMSO-d6', str(peak), [(peak - delta, peak + delta)])
-        if 'methanol-d4' in solvent_name or 'meod' in solvent_name:
-            peak = 49.00
-            delta = 5
-            return ('Methanol-d4 (sep)', str(peak), [(peak - delta, peak + delta)])
-        if 'dichloromethane-d2' in solvent_name:
-            peak = 53.84
-            delta = 3
-            return ('Dichloromethane-d2 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'acetonitrile-d3' in solvent_name:
-            peak = 1.32
-            nitrile = 118.26
-            delta = 3
-            return ('Acetonitrile-d3 (sep)', str(peak), [
-                (peak - delta, peak + delta), (nitrile - delta, nitrile + delta)])
-        if 'benzene' in solvent_name:
-            peak = 128.06
-            delta = 3
-            return ('Benzene (t)', str(peak), [(peak - delta, peak + delta)])
-        if 'chloroform-d' in solvent_name or 'cdcl3' in solvent_name:
-            peak = 77.16
-            delta = 3
-            return ('Chloroform-d (t)', str(peak), [(peak - delta, peak + delta)])
-
-    if ncl == '1H':
-        if 'acetonitrile' in solvent_name:
-            peak = 1.94
-            delta = 0.05
-            return ('Acetonitrile-d3 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'acetone' in solvent_name:
-            peak = 2.05
-            delta = 0.05
-            return ('Acetone-d6 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'benzene' in solvent_name:
-            peak = 7.16
-            delta = 0.01
-            return ('Benzene (s)', str(peak), [(peak - delta, peak + delta)])
-        if 'deuterium' in solvent_name or 'd2o' in solvent_name:
-            peak = 4.79
-            delta = 0.01
-            return ('D2O (s)', str(peak), [(peak - delta, peak + delta)])
-        if 'dichloromethane' in solvent_name:
-            peak = 5.32
-            delta = 0.01
-            return ('Dichloromethane-d2 (t)', str(peak), [(peak - delta, peak + delta)])
-        if 'dmso' in solvent_name:
-            peak = 2.50
-            delta = 0.02
-            return ('DMSO-d6 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'methanol-d4' in solvent_name or 'meod' in solvent_name:
-            peak = 3.31
-            hydroxyl = 4.87
-            return ('Methanol-d4 (quin)', str(peak), [
-                (peak - 0.02, peak + 0.02), (hydroxyl - 0.05, hydroxyl + 0.05)])
-        if 'chloroform-d' in solvent_name or 'cdcl3' in solvent_name:
-            peak = 7.26
-            delta = 0.01
-            return ('Chloroform-d (s)', str(peak), [(peak - delta, peak + delta)])
-
+    for fragments, name, peak, windows in _SOLVENTS.get(ncl, ()):
+        if any(fragment in solvent_name for fragment in fragments):
+            return (name, str(peak), list(windows))
     return None
 
 
