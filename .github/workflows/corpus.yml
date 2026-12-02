@@ -20,7 +20,7 @@ permissions:
 jobs:
   token:
     name: token present?
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       present: ${{ steps.check.outputs.present }}
     steps:
@@ -39,8 +39,8 @@ jobs:
     name: corpus
     needs: token
     if: needs.token.outputs.present == 'yes'
-    # Pinned like the unit tests, for the msconvert container below.
-    runs-on: ubuntu-24.04
+    # Like the unit tests: 26.04, with the msconvert build that runs there.
+    runs-on: ubuntu-26.04
     steps:
     - uses: actions/checkout@v5
     - name: Check out the corpus
@@ -68,7 +68,7 @@ jobs:
           --rm -it \
           -e WINEDEBUG=-all \
           -v ${{ github.workspace }}/chem_spectra/tmp:/data \
-          proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:4.0.26282-8321319@sha256:34ed787cd4c3182c2d81adcbf7514031e594609ca460abc5d3d114dc2334dae8 bash
+          proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:4.0.26299-fb75aff@sha256:8556d8c771c06f803f2fb54c280a293581a4a24a6acae8830d6147a6028323f3 bash
     - name: Run the corpus check
       env:
         CHEMSPECTRA_TEST_FILES: ${{ github.workspace }}/chem-spectra-test-files
