@@ -23,12 +23,12 @@
   },
   "itg_table": [],
   "jcamp": {
-    "len": 231572,
-    "sha1": "2432ff0e10f3d8eb2f6f7a0bc483c860d17325a4"
+    "len": 231578,
+    "sha1": "393fc17327894508fa4fca6a3e5bb61847696d9f"
   },
   "label": {
     "x": "PPM",
-    "y": "ARBITRARY"
+    "y": "ARBITRARY UNITS"
   },
   "mpy_itg_table": [],
   "target": {

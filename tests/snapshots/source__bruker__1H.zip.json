@@ -24,7 +24,7 @@
       "itg_table": [],
       "label": {
         "x": "PPM",
-        "y": "ARBITRARY"
+        "y": "ARBITRARY UNITS"
       },
       "mpy_itg_table": [],
       "target": {
@@ -71,12 +71,12 @@
       },
       "itg_table": [],
       "jcamp": {
-        "len": 272492,
-        "sha1": "dcba0e274cce69d8a909368f00893f6f91870f90"
+        "len": 272504,
+        "sha1": "9d6997cd0610f4f006c44100728d205eca131411"
       },
       "label": {
         "x": "PPM",
-        "y": "ARBITRARY"
+        "y": "ARBITRARY UNITS"
       },
       "mpy_itg_table": [],
       "target": {
