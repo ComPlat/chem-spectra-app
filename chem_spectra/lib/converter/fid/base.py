@@ -4,6 +4,7 @@ import numpy as np  # noqa: F401
 from chem_spectra.lib.converter.share import Params, parse_params, parse_solvent
 from chem_spectra.lib.converter.jcamp.techniques import SPECTRUM_TECHNIQUES
 from chem_spectra.lib.converter.jcamp.reader import block_from_headers
+from chem_spectra.lib.converter.jcamp.units import ARBITRARY_UNITS
 
 
 class FidBaseConverter:
@@ -52,7 +53,7 @@ class FidBaseConverter:
         dic['FIRSTX'] = [pt_head]
         dic['LASTX'] = [pt_tail]
         dic['XUNITS'] = ['PPM']
-        dic['YUNITS'] = ['ARBITRARY']
+        dic['YUNITS'] = [ARBITRARY_UNITS]
         dic['TITLE'] = [f"FID {'.'.join(fname.split('.')[:-1])}"]
         dic['$CSSOLVENTX']     = [f'{offset:.6f}']
         dic['$CSSOLVENTVALUE'] = ['0.000000']

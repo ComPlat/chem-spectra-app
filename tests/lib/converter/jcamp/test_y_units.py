@@ -33,6 +33,7 @@ same toggle. What none of them do is rewrite the stored trace.
 import io
 import json
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -795,7 +796,7 @@ def test_a_trailing_comma_in_the_units_record_is_accepted(tmp_path):
     label was taken from the peak-table block's XUNITS/YUNITS instead."""
     converter = JcampCurveConverter(JcampBaseConverter(
         './tests/fixtures/source/mnova/STM212_H.jcamp', None))
-    assert converter.label == {'x': 'PPM', 'y': 'ARBITRARY'}
+    assert converter.label == {'x': 'PPM', 'y': 'ARBITRARY UNITS'}
 
 
 # - - - peak tables are converted with the trace - - -
@@ -1150,18 +1151,61 @@ def test_the_units_triple_keeps_the_spaces_inside_its_fields(tmp_path):
     assert converter.label['y'] == '% TRANSMITTANCE'
 
 
-def test_arbitrary_units_still_collapses_however_it_is_spelled(tmp_path):
-    """Bruker writes the triple without spaces and Mnova with them. They
-    name the same quantity, so they must not be labelled differently."""
+# - - - the y unit is the one the file declares - - -
+#
+# Every spelling of `ARBITRARY UNITS` used to be relabelled `ARBITRARY`,
+# which is not a unit JCAMP-DX defines, so every Bruker LINK export came
+# back carrying a unit it never declared. The rule is the one the rest of
+# this module follows: return what we receive.
+
+ARBITRARY_SPELLINGS = [
+    'ARBITRARY UNITS', 'ARBITRARYUNITS', 'Arbitrary Units', 'ARBITRARY',
+    'a.u.',
+]
+
+
+@pytest.mark.parametrize('spelling', ARBITRARY_SPELLINGS)
+def test_a_declared_y_unit_keeps_its_own_spelling(tmp_path, spelling):
+    converter = JcampCurveConverter(JcampBaseConverter(
+        _synthetic(tmp_path, [0.1] * 20, yunits=spelling), {}))
+    assert converter.label['y'] == spelling
+
+
+@pytest.mark.parametrize('spelling', ARBITRARY_SPELLINGS)
+def test_the_units_triple_keeps_its_own_spelling_too(tmp_path, spelling):
+    """Bruker writes the triple, and Mnova writes it with a trailing comma.
+    Only the space around the separators is dropped."""
     source = tmp_path / 'absorbance.jdx'
-    for spelling in ('ARBITRARY UNITS', 'ARBITRARYUNITS'):
-        _absorbance_probe(tmp_path)
-        source.write_text(source.read_text().replace(
-            '##YUNITS=ABSORBANCE',
-            f'##UNITS= HZ, {spelling}, {spelling}', 1))
-        converter = JcampCurveConverter(
-            JcampBaseConverter(str(source), {}))
-        assert converter.label['y'] == 'ARBITRARY', spelling
+    _absorbance_probe(tmp_path)
+    source.write_text(source.read_text().replace(
+        '##YUNITS=ABSORBANCE',
+        f'##UNITS= HZ, {spelling}, {spelling},', 1))
+    converter = JcampCurveConverter(JcampBaseConverter(str(source), {}))
+    assert converter.label['y'] == spelling
+
+
+@pytest.mark.parametrize('spelling', ARBITRARY_SPELLINGS)
+def test_the_composed_file_declares_the_unit_it_was_given(client, tmp_path,
+                                                          spelling):
+    """Through the endpoint, and composed twice: every output this app
+    writes is read back by it on the next save."""
+    source = _synthetic(tmp_path, [0.1] * 20, yunits=spelling)
+    first = _composed_jcamp(_post(client, source))
+    assert f'##YUNITS={spelling}\n' in first
+
+    again = tmp_path / 'recomposed.jdx'
+    again.write_text(first)
+    second = _composed_jcamp(_post(client, str(again)))
+    assert f'##YUNITS={spelling}\n' in second
+
+
+def test_a_file_declaring_no_y_unit_is_written_in_arbitrary_units(tmp_path):
+    """The one place the app names the unit itself, so it uses the
+    standard's spelling rather than `ARBITRARY`."""
+    source = Path(_synthetic(tmp_path, [0.1] * 20))
+    source.write_text(source.read_text().replace('##YUNITS=ABSORBANCE\n', ''))
+    converter = JcampCurveConverter(JcampBaseConverter(str(source), {}))
+    assert converter.label['y'] == 'ARBITRARY UNITS'
 
 
 # - - - a datatype nobody mapped keeps its own units - - -
