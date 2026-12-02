@@ -113,6 +113,47 @@ enforces the limits above but has no rate limit of its own.
 
 `just image` builds the developer image locally.
 
+### 5.1. The proxy in front of the app
+
+**Compression.** MS answers are large: `/api/v1/chemspectra/file/convert`
+answers a big mzML with about 84 MB of JSON, which gzip at the proxy brings to
+about 36 MB on the wire. With Traefik, put the `compress` middleware on the
+app's router, for example as labels on the `app` service:
+
+```yaml
+    labels:
+      - "traefik.http.middlewares.spectra-compress.compress=true"
+      - "traefik.http.routers.spectra.rule=Host(`spectra.example.org`)"
+      - "traefik.http.routers.spectra.middlewares=spectra-compress"
+```
+
+`/file/convert` sends the JCAMP base64-encoded inside JSON: a third larger than
+the JCAMP, and it compresses less well than the text. A client that can take a
+zip gets the JCAMP as plain text from `/zip_jcamp_n_img`; that zip is stored
+uncompressed, so it gains from the same middleware.
+
+**Timeouts.** Traefik's `transport.respondingTimeouts.readTimeout` defaults to
+`60s` and bounds reading the whole request, body included, so an upload near
+the 200 MB `MAX_CONTENT_LENGTH` over a slow link can be cut off. It is static
+configuration on the entrypoint, not a router label:
+
+```yaml
+# traefik.yml
+entryPoints:
+  websecure:
+    address: ":443"
+    transport:
+      respondingTimeouts:
+        readTimeout: 600s
+```
+
+or `--entryPoints.websecure.transport.respondingTimeouts.readTimeout=600s`.
+Traefik's defaults put no limit on the conversion itself (`writeTimeout` and
+the servers transport's `responseHeaderTimeout` are `0s`); gunicorn's
+`--timeout 600` in `Dockerfile.p2d` does. Keep it at least as long as any
+proxy timeout you set, since RAW files converted through msconvert can take
+minutes.
+
 ## 6. Tests and checks
 
 ```sh
