@@ -334,19 +334,11 @@ class TransformerModel:
         tf_jcamp = ccp.tf_jcamp()
         return tf_jcamp
 
-    @drawing(**{'legend.loc': 'upper left'})
-    def tf_combine(self, list_file_names=None, extraParams=None):  # noqa: C901
-        if not self.multiple_files:
-            return False
+    def _prepare_combine_files(self, list_file_names, curve_idx):
+        """Name the files as listed, check them, and sort them by name.
 
-        try:
-            curve_idx = int(self.params.get('jcamp_idx', 0) or 0)
-        except (TypeError, ValueError):
-            curve_idx = 0
-
-        xlabel, ylabel = '', ''
-        xlabel_set, ylabel_set = [], []
-
+        Returns the file `jcamp_idx` picks as the active one, or None.
+        """
         for idx, file in enumerate(self.multiple_files):
             if (list_file_names is not None) and idx < len(list_file_names):
                 file.name = list_file_names[idx]
@@ -370,13 +362,23 @@ class TransformerModel:
                 header_from_text(file.core[:HEADER_BYTES]),
                 shorten_label(file.name),
             )
+        return active_file
 
-        extras = {}
-        if extraParams:
-            try:
-                extras = json.loads(extraParams)
-            except ValueError:
-                extras = {}
+    @drawing(**{'legend.loc': 'upper left'})
+    def tf_combine(self, list_file_names=None, extraParams=None):
+        if not self.multiple_files:
+            return False
+
+        try:
+            curve_idx = int(self.params.get('jcamp_idx', 0) or 0)
+        except (TypeError, ValueError):
+            curve_idx = 0
+
+        xlabel, ylabel = '', ''
+        xlabel_set, ylabel_set = [], []
+
+        active_file = self._prepare_combine_files(list_file_names, curve_idx)
+        extras = _combine_extras(extraParams)
 
         curves = []
         cv_mode = False
@@ -386,22 +388,7 @@ class TransformerModel:
             jbcv = JcampBaseConverter(tf.name, self.params)
             filename = shorten_label(file.name)
             if jbcv.typ == 'MS':
-                mscv = JcampMSConverter(jbcv)
-                mscp = MSComposer(mscv)
-                # The scan the spectrum's own image shows, drawn as sticks
-                # as that image draws it: a line through centroided peaks
-                # would draw signal between them. Each scan is scaled to its
-                # strongest peak (relative abundance, %), the quantity the
-                # MS image's axis names; raw counts differ between
-                # instruments by orders of magnitude.
-                scan = mscv.spectra[(mscv.edit_scan or mscv.auto_scan) - 1]
-                ms_xs, ms_ys = scan[:, 0], scan[:, 1]
-                if len(ms_ys) and np.max(ms_ys) > 0:
-                    ms_ys = 100.0 * ms_ys / np.max(ms_ys)
-                curves.append(Curve(
-                    ms_xs, ms_ys, filename, sticks=True,
-                    x_reversed=mscp._technique().x_reversed,
-                ))
+                curves.append(_ms_overlay_curve(jbcv, filename))
                 if not xlabel:
                     # the MS image's own labels, unless a curve gives some
                     xlabel, ylabel = 'X (m/z)', 'Y (Relative Abundance)'
@@ -441,36 +428,12 @@ class TransformerModel:
             if file is active_file:
                 active_tcp, active_y_values = ccp, y_values
                 if technique.cyclic_voltammetry:
-                    ccp._cv_density_scale = scale
-                    # the combine endpoint may send the CV state in
-                    # `extras` alone, and then parse_params left
-                    # list_max_min_peaks empty
-                    if not ccp.core.params.get('list_max_min_peaks'):
-                        spectra_list = cv_state.get('spectraList') or []
-                        if 0 <= curve_idx < len(spectra_list):
-                            ccp.core.params = Params({
-                                **ccp.core.params,
-                                'list_max_min_peaks':
-                                    (spectra_list[curve_idx] or {}).get('list'),
-                            })
+                    _activate_cv(ccp, scale, cv_state, curve_idx)
 
-            core_label_x = ccp.core.label['x']
-            core_label_y = ccp.core.label['y']
-            if technique.cyclic_voltammetry:
-                # every distinct CV label, set once the last file is read
-                if core_label_x not in xlabel_set:
-                    xlabel_set.append(core_label_x)
-                if core_label_y not in ylabel_set:
-                    ylabel_set.append(core_label_y)
-                if (idx == len(self.multiple_files) - 1):
-                    xlabel = ', '.join(xlabel_set)
-                    ylabel = ', '.join(ylabel_set)
-            elif technique.x_axis == 'chemical_shift':
-                xlabel = f"Chemical shift ({core_label_x.lower()})"
-                ylabel = f"Intensity ({core_label_y.lower()})"
-            else:
-                xlabel = f"X ({core_label_x})"
-                ylabel = f"Y ({core_label_y})"
+            xlabel, ylabel = _overlay_labels(
+                technique, ccp.core.label, xlabel_set, ylabel_set,
+                idx == len(self.multiple_files) - 1, xlabel, ylabel,
+            )
             tf.close()
 
         if not curves:
@@ -484,3 +447,73 @@ class TransformerModel:
             active=active_tcp, active_y_values=active_y_values,
             fit_x=True, cv=cv_mode, cv_abs_max=None, grid=False,
         )
+
+
+def _combine_extras(extraParams):
+    """The combine request's `extras` JSON; {} if none or unreadable."""
+    extras = {}
+    if extraParams:
+        try:
+            extras = json.loads(extraParams)
+        except ValueError:
+            extras = {}
+    return extras
+
+
+def _ms_overlay_curve(jbcv, filename):
+    """A mass spectrum's curve in an overlay."""
+    mscv = JcampMSConverter(jbcv)
+    mscp = MSComposer(mscv)
+    # The scan the spectrum's own image shows, drawn as sticks
+    # as that image draws it: a line through centroided peaks
+    # would draw signal between them. Each scan is scaled to its
+    # strongest peak (relative abundance, %), the quantity the
+    # MS image's axis names; raw counts differ between
+    # instruments by orders of magnitude.
+    scan = mscv.spectra[(mscv.edit_scan or mscv.auto_scan) - 1]
+    ms_xs, ms_ys = scan[:, 0], scan[:, 1]
+    if len(ms_ys) and np.max(ms_ys) > 0:
+        ms_ys = 100.0 * ms_ys / np.max(ms_ys)
+    return Curve(
+        ms_xs, ms_ys, filename, sticks=True,
+        x_reversed=mscp._technique().x_reversed,
+    )
+
+
+def _activate_cv(ccp, scale, cv_state, curve_idx):
+    """Give the active CV composer its display scale and its max/min pairs."""
+    ccp._cv_density_scale = scale
+    # the combine endpoint may send the CV state in
+    # `extras` alone, and then parse_params left
+    # list_max_min_peaks empty
+    if not ccp.core.params.get('list_max_min_peaks'):
+        spectra_list = cv_state.get('spectraList') or []
+        if 0 <= curve_idx < len(spectra_list):
+            ccp.core.params = Params({
+                **ccp.core.params,
+                'list_max_min_peaks':
+                    (spectra_list[curve_idx] or {}).get('list'),
+            })
+
+
+def _overlay_labels(technique, core_label, xlabel_set, ylabel_set, is_last, xlabel, ylabel):
+    """The overlay's axis labels after one more curve: its own, or, for CV,
+    every distinct label once the last file is read."""
+    core_label_x = core_label['x']
+    core_label_y = core_label['y']
+    if technique.cyclic_voltammetry:
+        # every distinct CV label, set once the last file is read
+        if core_label_x not in xlabel_set:
+            xlabel_set.append(core_label_x)
+        if core_label_y not in ylabel_set:
+            ylabel_set.append(core_label_y)
+        if is_last:
+            xlabel = ', '.join(xlabel_set)
+            ylabel = ', '.join(ylabel_set)
+    elif technique.x_axis == 'chemical_shift':
+        xlabel = f"Chemical shift ({core_label_x.lower()})"
+        ylabel = f"Intensity ({core_label_y.lower()})"
+    else:
+        xlabel = f"X ({core_label_x})"
+        ylabel = f"Y ({core_label_y})"
+    return xlabel, ylabel

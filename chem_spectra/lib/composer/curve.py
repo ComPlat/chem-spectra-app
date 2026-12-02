@@ -571,7 +571,80 @@ class CurveComposer(BaseComposer):
                     'area': 1.0,
                 })
 
-    def plot_overlays(self, ax, y_values=None, adjust_xlim=True):  # noqa: C901
+    def _peak_markers(self):
+        """`(peak marker, reference marker)`: a tick above the peak, and the
+        same tick with a circle for a CV reference pair."""
+        faktor = self._fakto()
+        path_data = [
+            (mpath.Path.MOVETO, (0, faktor * 5)),
+            (mpath.Path.LINETO, (0, faktor * 20)),
+        ]
+        codes, verts = zip(*path_data, strict=True)
+        marker = mpath.Path(verts, codes)
+
+        circle = mpath.Path.unit_circle()
+        cirle_verts = np.concatenate([circle.vertices, verts])
+        cirle_codes = np.concatenate([circle.codes, codes])
+        cut_star_marker = mpath.Path(cirle_verts, cirle_codes)
+        return marker, cut_star_marker
+
+    def _cv_peaks(self, ax, h):
+        """The CV max/min pairs, as `(x, y)` lists of peaks, peckers and the
+        reference pair, scaled for display; each peak and reference labelled
+        with its values."""
+        display_scale = getattr(self, '_cv_density_scale', 1.0)
+        x_peaks, y_peaks = [], []
+        x_peckers, y_peckers = [], []
+        x_peaks_ref, y_peaks_ref = [], []
+        for peak in self.core.params.list_max_min_peaks or []:
+            x_max_peak, y_max_peak = self._get_xy_of_peak(peak.get('max'))
+            x_min_peak, y_min_peak = self._get_xy_of_peak(peak.get('min'))
+            if x_max_peak == '' and x_min_peak == '':
+                # ignore if missing both max and min peak
+                continue
+            if x_max_peak == '' and y_max_peak == '':
+                x_peaks.append(x_min_peak)
+                y_peaks.append(y_min_peak)
+            elif x_min_peak == '' and y_min_peak == '':
+                x_peaks.append(x_max_peak)
+                y_peaks.append(y_max_peak)
+            elif peak.get('isRef', False):
+                x_peaks_ref.extend([x_max_peak, x_min_peak])
+                y_peaks_ref.extend([y_max_peak, y_min_peak])
+            else:
+                x_peaks.extend([x_max_peak, x_min_peak])
+                y_peaks.extend([y_max_peak, y_min_peak])
+
+            if peak.get('pecker') is not None:
+                x_peckers.append(peak['pecker']['x'])
+                y_peckers.append(peak['pecker']['y'])
+
+        if display_scale != 1.0:
+            y_peaks = [y * display_scale for y in y_peaks]
+            y_peckers = [y * display_scale for y in y_peckers]
+            y_peaks_ref = [y * display_scale for y in y_peaks_ref]
+
+        # display the x and y value of each peak, the reference pair too
+        for xs_, ys_ in ((x_peaks, y_peaks), (x_peaks_ref, y_peaks_ref)):
+            for x_pos, y_peak in zip(xs_, ys_, strict=False):
+                peak_label = f'x: {x_pos:.2e}\ny: {y_peak:.2e}'
+                ax.text(x_pos, y_peak + h * 0.1, peak_label)
+        return x_peaks, y_peaks, x_peckers, y_peckers, x_peaks_ref, y_peaks_ref
+
+    def _draw_multiplets(self, ax, refShift, y_min, h):
+        """Each multiplet's extent, centre and type, below the trace."""
+        mpy_h = y_min - h * 0.03
+        for mpy in self.mpys:
+            xL, xU, typ = mpy['xExtent']['xL'] - refShift, mpy['xExtent']['xU'] - refShift, mpy['mpyType']    # noqa: E501
+            ax.plot([xL, xU], [mpy_h, mpy_h], color='#DA70D6')
+            ax.plot([xL, xL], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
+            ax.plot([xU, xU], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
+            ax.text((xL + xU) / 2, mpy_h - h * 0.01, f"{calc_mpy_center(mpy['peaks'], refShift, typ):0.3f} ({typ})", color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self._rotated_anchor())  # noqa: E501
+            for p in mpy['peaks']:
+                x = p['x'] - refShift
+                ax.plot([x, x], [mpy_h, mpy_h + h * 0.02], color='#DA70D6')
+
+    def plot_overlays(self, ax, y_values=None, adjust_xlim=True):
         """Draw this spectrum's annotations onto the current figure.
 
         Peaks, cyclic voltammetry max/min pairs, integrals, multiplets and
@@ -589,18 +662,7 @@ class CurveComposer(BaseComposer):
         w = self.core.boundary['x']['max'] - self.core.boundary['x']['min']
 
         # PLOT peaks
-        faktor = self._fakto()
-        path_data = [
-            (mpath.Path.MOVETO, (0, faktor * 5)),
-            (mpath.Path.LINETO, (0, faktor * 20)),
-        ]
-        codes, verts = zip(*path_data, strict=True)
-        marker = mpath.Path(verts, codes)
-
-        circle = mpath.Path.unit_circle()
-        cirle_verts = np.concatenate([circle.vertices, verts])
-        cirle_codes = np.concatenate([circle.codes, codes])
-        cut_star_marker = mpath.Path(cirle_verts, cirle_codes)
+        marker, cut_star_marker = self._peak_markers()
 
         x_peaks, y_peaks = [], []
         if self.core.edit_peaks:
@@ -613,41 +675,8 @@ class CurveComposer(BaseComposer):
         x_peckers, y_peckers = [], []
         x_peaks_ref, y_peaks_ref = [], []
         if self._technique().cyclic_voltammetry:
-            display_scale = getattr(self, '_cv_density_scale', 1.0)
-            x_peaks, y_peaks = [], []
-            for peak in self.core.params.list_max_min_peaks or []:
-                x_max_peak, y_max_peak = self._get_xy_of_peak(peak.get('max'))
-                x_min_peak, y_min_peak = self._get_xy_of_peak(peak.get('min'))
-                if x_max_peak == '' and x_min_peak == '':
-                    # ignore if missing both max and min peak
-                    continue
-                if x_max_peak == '' and y_max_peak == '':
-                    x_peaks.append(x_min_peak)
-                    y_peaks.append(y_min_peak)
-                elif x_min_peak == '' and y_min_peak == '':
-                    x_peaks.append(x_max_peak)
-                    y_peaks.append(y_max_peak)
-                elif peak.get('isRef', False):
-                    x_peaks_ref.extend([x_max_peak, x_min_peak])
-                    y_peaks_ref.extend([y_max_peak, y_min_peak])
-                else:
-                    x_peaks.extend([x_max_peak, x_min_peak])
-                    y_peaks.extend([y_max_peak, y_min_peak])
-
-                if peak.get('pecker') is not None:
-                    x_peckers.append(peak['pecker']['x'])
-                    y_peckers.append(peak['pecker']['y'])
-
-            if display_scale != 1.0:
-                y_peaks = [y * display_scale for y in y_peaks]
-                y_peckers = [y * display_scale for y in y_peckers]
-                y_peaks_ref = [y * display_scale for y in y_peaks_ref]
-
-            # display the x and y value of each peak, the reference pair too
-            for xs_, ys_ in ((x_peaks, y_peaks), (x_peaks_ref, y_peaks_ref)):
-                for x_pos, y_peak in zip(xs_, ys_, strict=False):
-                    peak_label = f'x: {x_pos:.2e}\ny: {y_peak:.2e}'
-                    ax.text(x_pos, y_peak + h * 0.1, peak_label)
+            (x_peaks, y_peaks, x_peckers, y_peckers,
+             x_peaks_ref, y_peaks_ref) = self._cv_peaks(ax, h)
 
         if x_peaks:
             ax.plot(x_peaks, y_peaks, 'r', ls='', marker=marker, markersize=50)
@@ -667,16 +696,7 @@ class CurveComposer(BaseComposer):
 
         # ----- PLOT multiplicity (NMR only) -----
         if self._technique().multiplicity:
-            mpy_h = y_min - h * 0.03
-            for mpy in self.mpys:
-                xL, xU, typ = mpy['xExtent']['xL'] - refShift, mpy['xExtent']['xU'] - refShift, mpy['mpyType']    # noqa: E501
-                ax.plot([xL, xU], [mpy_h, mpy_h], color='#DA70D6')
-                ax.plot([xL, xL], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
-                ax.plot([xU, xU], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
-                ax.text((xL + xU) / 2, mpy_h - h * 0.01, f"{calc_mpy_center(mpy['peaks'], refShift, typ):0.3f} ({typ})", color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self._rotated_anchor())  # noqa: E501
-                for p in mpy['peaks']:
-                    x = p['x'] - refShift
-                    ax.plot([x, x], [mpy_h, mpy_h + h * 0.02], color='#DA70D6')
+            self._draw_multiplets(ax, refShift, y_min, h)
 
         self._generate_info_box(ax)
         y_boundary_max = self._draw_peaks(
