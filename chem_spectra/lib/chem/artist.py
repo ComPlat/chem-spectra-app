@@ -29,10 +29,10 @@ class ArtistLib:
     @classmethod
     def draw_ir(cls, mm=False, predictions=None, layout=False):
         instance = cls(mm=mm, predictions=predictions, layout=layout)
-        svgs = instance.__draw_ir()
+        svgs = instance._draw_ir()
         return svgs
 
-    def __draw_ir(self):
+    def _draw_ir(self):
         fgs = [x['sma'] for x in self.predictions]
         drawer = rdMolDraw2D.MolDraw2DSVG(400, 400)
         option = drawer.drawOptions()
@@ -91,10 +91,10 @@ class ArtistLib:
     @classmethod
     def draw_nmr(cls, mm=False, predictions=None, layout=False):
         instance = cls(mm=mm, predictions=predictions, layout=layout)
-        svgs = instance.__draw_nmr()
+        svgs = instance._draw_nmr()
         return svgs
 
-    def __identify_targets(self):
+    def _identify_targets(self):
         atom_symbol = 'C'
         if self.layout == '1H':
             atom_symbol = 'H'
@@ -113,8 +113,8 @@ class ArtistLib:
                 targets.append(idx)
         return targets
 
-    def __draw_nmr(self):
-        targets = self.__identify_targets()
+    def _draw_nmr(self):
+        targets = self._identify_targets()
         colors = {}
 
         drawer = rdMolDraw2D.MolDraw2DSVG(400, 400)

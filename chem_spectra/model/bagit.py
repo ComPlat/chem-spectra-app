@@ -37,13 +37,13 @@ class BagItModel:
         if target_dir is None:
             self.data, self.images, self.list_csv, self.combined_image = None, None, None, None
         else:
-            ret = self.__read(target_dir, fname)
+            ret = self._read(target_dir, fname)
             if ret is None:
                 self.data, self.images, self.list_csv, self.combined_image = None, None, None, None
             else:
                 self.data, self.images, self.list_csv, self.combined_image = ret
 
-    def __read(self, target_dir, fname):
+    def _read(self, target_dir, fname):
         members = read_members(target_dir, self.raw_params, self.params)
         if members is None:
             return None
@@ -80,7 +80,7 @@ class BagItModel:
                 print(f"Skip empty JCAMP {member.file_name}: {err}")
                 continue
             # Carried on the composer rather than in a parallel list:
-            # __combine_images filters LC/MS and MS composers out again, so
+            # _combine_images filters LC/MS and MS composers out again, so
             # any index-aligned list would silently mislabel the survivors.
             ccp.source_filename = member.file_name
             list_composer.append(ccp)
@@ -98,7 +98,7 @@ class BagItModel:
         self.archive_entry_stems = archive_stems
         self._composers = list_composer
 
-        combined_image = self.__combine_images(list_composer)
+        combined_image = self._combine_images(list_composer)
 
         return list_files, list_images, list_csv, combined_image
 
@@ -139,7 +139,7 @@ class BagItModel:
         return 'bagit'
 
     @drawing()
-    def __combine_images(self, list_composer):
+    def _combine_images(self, list_composer):
         non_lcms_techniques = [
             c for c in list_composer
             if not isinstance(c, LCMSConverterAppComposer)
@@ -176,14 +176,14 @@ class BagItModel:
                 cv_mode = True
                 try:
                     cv_abs_max = max(cv_abs_max, float(np.max(np.abs(y_values))))
-                except Exception:
+                except (TypeError, ValueError):
                     pass
             marker = ''
             if technique.sorption_branches:
                 filename, marker = sorption_branch(xs, filename)
             curves.append(Curve(
                 xs, y_values, filename, marker=marker,
-                inverted=bool(getattr(composer.core, 'draw_y_inverted', False)),
+                inverted=bool(composer.core.draw_y_inverted),
             ))
             if idx == active_idx:
                 active_composer, active_y_values = composer, y_values
@@ -193,7 +193,7 @@ class BagItModel:
             # the last member's labels are the image's
             label_x, label_y = composer.core.label['x'], composer.core.label['y']
             if technique.x_axis == 'xrd':
-                wave_length = composer.core.params['waveLength']
+                wave_length = composer.core.params.wave_length
                 xlabel = f"X ({label_x}), WL={wave_length['value']} {wave_length['unit']}"
             elif technique.cyclic_voltammetry:
                 xlabel = f"{label_x}"

@@ -2,7 +2,7 @@
 # uv.lock; run `just` to list recipes.
 #
 # The suite needs a msconvert container for the RAW fixtures -- see `msconvert`
-# below. Without it, tests/test_ms.py::test_ms_raw_converter_composer fails.
+# below. Without it, tests/lib/converter/test_ms.py::test_ms_raw_converter_composer fails.
 
 # list available recipes
 default:

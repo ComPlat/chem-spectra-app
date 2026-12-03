@@ -32,15 +32,15 @@ def get_processed_data(path):
 class FidHasBruckerProcessed:
     def __init__(self, target_dir, params=False, fname=''):
         self.params = parse_params(params)
-        self.data = self.__read(target_dir, fname)
+        self.data = self._read(target_dir, fname)
 
-    def __read(self, target_dir, fname):
+    def _read(self, target_dir, fname):
         processed_dirs = search_brucker_processed(target_dir)
         data =[]
 
         unprocessed_dic, unprocessed_data = ng.bruker.read(target_dir)
-        unprocessed_dic = self.__process_dic(unprocessed_dic, unprocessed_data, fname)
-        unprocessed_data = self.__process_raw_data(unprocessed_dic, unprocessed_data)
+        unprocessed_dic = self._process_dic(unprocessed_dic, unprocessed_data, fname)
+        unprocessed_data = self._process_raw_data(unprocessed_dic, unprocessed_data)
 
         unprocessed_fid_conv = FidBaseConverter(dic=unprocessed_dic, data=unprocessed_data, params=self.params, fname=fname)
         data.append(unprocessed_fid_conv)
@@ -52,7 +52,7 @@ class FidHasBruckerProcessed:
                 # skip silently if no binaries like 1r/1i
                 continue
 
-            processed_dic = self.__process_dic(processed_dic, processed_data, fname)
+            processed_dic = self._process_dic(processed_dic, processed_data, fname)
             
             try:
               processed_data = ng.process.proc_bl.baseline_corrector(processed_data, wd=20)  # baseline correction     # noqa: E501
@@ -64,7 +64,7 @@ class FidHasBruckerProcessed:
             data.append(processed_fid_conv)
         return data
 
-    def __process_dic(self, dic, data, fname):
+    def _process_dic(self, dic, data, fname):
         processed_dic = dic
         udic = ng.bruker.guess_udic(processed_dic, data).get(0) or {}
         # process dic
@@ -87,7 +87,7 @@ class FidHasBruckerProcessed:
         processed_dic['$CSSOLVENTNAME']  = ['AUTO-OFFSET']
         return processed_dic
 
-    def __process_raw_data(self, dic, data):
+    def _process_raw_data(self, dic, data):
         processed_data = data
         num_pts = processed_data.shape[-1]
         # process data (i.e. ys)

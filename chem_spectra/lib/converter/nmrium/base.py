@@ -1,10 +1,11 @@
 import json
 import numpy as np
-from chem_spectra.lib.converter.datatable import DatatableModel
+from chem_spectra.lib.converter.datatable import boundary_of, encode_datatable
 from chem_spectra.lib.shared.calc import (  # noqa: E402
     calc_mpy_center, get_curve_endpoint, cal_area_multiplicity
 )
 from chem_spectra.lib.converter.jcamp.reader import block_from_headers
+from chem_spectra.lib.converter.share import Params
 from chem_spectra.lib.converter.jcamp.techniques import SPECTRUM_TECHNIQUES
 
 def coupling_string(js):
@@ -18,49 +19,50 @@ class NMRiumDataConverter:
         self.datatype = 'NMR SPECTRUM'
         # Not a JCAMP file; it carries no LDRs at all.
         self.target = block_from_headers()
-        self.params = {'integration':{}, 'multiplicity':{}, 'ref_name':'', 'ref_value':'', 'select_x':0}
+        self.params = Params({'integration': {}, 'multiplicity': {}, 'ref_name': '', 'ref_value': '', 'select_x': 0})
         self.file = file
         self.fname = ''
-        self.is_em_wave = False
         self.non_nmr = False
         # An NMRium document is NMR by construction, so the descriptor is
         # known here, as for a FID. Without it this core was the only one the
         # composer resolved through its `non_nmr` fallback.
         self.technique = SPECTRUM_TECHNIQUES['NMR']
+        # What CurveComposer reads off every core. An NMRium document carries
+        # no transmittance or inversion instruction, and NMR peaks point up.
+        self.transmittance_recorded = False
+        self.draw_y_inverted = False
+        self.peaks_point_down = False
         self.data = None
 
-        spectrum_data = self.__read_file()
+        spectrum_data = self._read_file()
         self.edit_peaks = []
         self.auto_peaks = []
         self.itg_table = []
         self.is_2d = False
 
         if spectrum_data is not None:
-            self.__read_info(spectrum_data)
+            self._read_info(spectrum_data)
             if (self.is_2d == False):
-                self.data = self.__parsing_xy_values(spectrum_data)
+                self.data = self._parsing_xy_values(spectrum_data)
                 if self.data is None:
                     return
                 
 
-                self.boundary = self.__find_boundary()
-                self.datatable = self.__set_datatable()
+                self.boundary = self._find_boundary()
+                self.datatable = self._set_datatable()
 
-                self.mpy_itg_table, self.mpy_pks_table = self.__read_multiplicity(spectrum_data)
+                self.mpy_itg_table, self.mpy_pks_table = self._read_multiplicity(spectrum_data)
 
-                self.itg_table = self.__read_integration(spectrum_data)
+                self.itg_table = self._read_integration(spectrum_data)
 
-                self.edit_peaks = self.__read_peaks(spectrum_data)
+                self.edit_peaks = self._read_peaks(spectrum_data)
         
         
         self.simu_peaks = []
-        self.is_cyclic_volta = False
-        self.is_sec = False
-        self.is_dsc = False
         self.typ = ''
         self.threshold = 1.0
 
-    def __read_file(self):
+    def _read_file(self):
         if (self.file is None):
             return None
         
@@ -71,19 +73,19 @@ class NMRiumDataConverter:
         
         
         if 'data' in rawData.keys():
-          parsedData = self.__parsing_spectra(rawData['data'])
+          parsedData = self._parsing_spectra(rawData['data'])
         else:
-          parsedData = self.__parsing_spectra(rawData)
+          parsedData = self._parsing_spectra(rawData)
 
         return parsedData
 
 
-    def __parsing_spectra(self, jsonData=None):
+    def _parsing_spectra(self, jsonData=None):
         if jsonData is None:
             return None
           
         spectra = jsonData['spectra']
-        displaying_spectra = self.__find_displaying_spectra(spectra)
+        displaying_spectra = self._find_displaying_spectra(spectra)
         numberOfSpectrum = len(displaying_spectra)
 
         if numberOfSpectrum <= 0:
@@ -93,7 +95,7 @@ class NMRiumDataConverter:
         displaying_spectrum_id = ''
         if 'correlations' in jsonData:
             correlations = jsonData['correlations']
-            displaying_spectrum_id = self.__find_displaying_spectrum_id(correlations)
+            displaying_spectrum_id = self._find_displaying_spectrum_id(correlations)
 
         displayingSpectrum = None
 
@@ -107,16 +109,16 @@ class NMRiumDataConverter:
 
         return displayingSpectrum
 
-    def __find_displaying_spectra(self, spectra=None):
+    def _find_displaying_spectra(self, spectra=None):
         if spectra is None:
             return None
 
-        filtered_spectra = filter(self.__check_displaying_spectrum, spectra)
+        filtered_spectra = filter(self._check_displaying_spectrum, spectra)
         filtered_spectra = list(filtered_spectra)
         
         return filtered_spectra
 
-    def __find_displaying_spectrum_id(self, correlations=None):
+    def _find_displaying_spectrum_id(self, correlations=None):
         if correlations is None:
             return ''
         
@@ -130,19 +132,19 @@ class NMRiumDataConverter:
                     experimentID = first_link['experimentID']
                     return experimentID
             return ''
-        except Exception:
+        except (KeyError, TypeError):
             return ''
 
-    def __check_displaying_spectrum(self, spectrum):
+    def _check_displaying_spectrum(self, spectrum):
         try:
             return spectrum['info']['isFid'] == False
-        except Exception:
+        except (KeyError, TypeError):
             return False
 
-    def __parsing_xy_values(self, spectrumData):
+    def _parsing_xy_values(self, spectrumData):
         if spectrumData is None:
             return None
-        x_values, y_values = self.__read_xy_values(spectrumData)
+        x_values, y_values = self._read_xy_values(spectrumData)
         if x_values is None or y_values is None or len(x_values) == 0:
             return None
 
@@ -158,7 +160,7 @@ class NMRiumDataConverter:
         return {"x":x_values, "y":y_values}
 
 
-    def __read_info(self, spectrumData):
+    def _read_info(self, spectrumData):
         if spectrumData is None:
             return None
         self.fname = self.file.name
@@ -174,7 +176,7 @@ class NMRiumDataConverter:
         dic_meta = spectrumData['meta']
         self.dic = dic_meta
 
-    def __read_xy_values(self, spectrum):
+    def _read_xy_values(self, spectrum):
         if spectrum is None:
             return None, None
 
@@ -186,39 +188,18 @@ class NMRiumDataConverter:
             y_values = data.get('re')
             if x_values is None or y_values is None:
                 return None, None
-        except Exception:
+        except AttributeError:
             return None, None
 
         return x_values, y_values
 
-    def __find_boundary(self):
-        return {
-            'x': {
-                'max': self.xs.max(),
-                'min': self.xs.min(),
-            },
-            'y': {
-                'max': self.ys.max(),
-                'min': self.ys.min(),
-            },
-        }
+    def _find_boundary(self):
+        return boundary_of(self.xs, self.ys)
 
-    def __set_datatable(self):
-        y_factor = self.factor and self.factor['y']
-        y_factor = y_factor or 1.0
-        if (self.data_format and self.data_format == '(XY..XY)'):
-            return DatatableModel().encode(
-                self.ys,
-                y_factor,
-                self.xs,
-                True
-            )
-        return DatatableModel().encode(
-            self.ys,
-            y_factor
-        )
+    def _set_datatable(self):
+        return encode_datatable(self.xs, self.ys, self.factor, self.data_format)
 
-    def __read_multiplicity(self, spectrumData):
+    def _read_multiplicity(self, spectrumData):
         ascii_uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
         dic_ranges = spectrumData['ranges']
         arr_values = dic_ranges['values']
@@ -228,8 +209,8 @@ class NMRiumDataConverter:
         mpy_pks_table = []
         max_area_value = 0.0
         for _, rangeVal in enumerate(arr_values):
-            signalData = self.__read_signal(rangeVal['signals'])
-            rangeData = self.__read_range_data(rangeVal)
+            signalData = self._read_signal(rangeVal['signals'])
+            rangeData = self._read_range_data(rangeVal)
             if ((signalData is not None) and (rangeData is not None)):
                 for signal in signalData:
                     area = rangeData['area']
@@ -262,7 +243,7 @@ class NMRiumDataConverter:
                 ])
         return mpy_itg_table, mpy_pks_table
 
-    def __read_signal(self, signals):
+    def _read_signal(self, signals):
         if len(signals) <= 0:
             return None
 
@@ -274,7 +255,7 @@ class NMRiumDataConverter:
 
         return parsedData
 
-    def __read_range_data(self, rangeValue):
+    def _read_range_data(self, rangeValue):
         if rangeValue is None:
             return None
 
@@ -293,7 +274,7 @@ class NMRiumDataConverter:
 
         return {"xExtent": xExtent, "yExtent": yExtent, 'area': area}
     
-    def __read_peaks(self, spectrumData):
+    def _read_peaks(self, spectrumData):
         dic_ranges = spectrumData['peaks']
         arr_values = dic_ranges['values']
         peaks_x = []
@@ -303,7 +284,7 @@ class NMRiumDataConverter:
             peaks_y.append(peak_value['y'])
         return { 'x': peaks_x, 'y': peaks_y }
 
-    def __read_integration(self, spectrumData):
+    def _read_integration(self, spectrumData):
         integrals = spectrumData['integrals']
         arr_values = integrals['values']
         itg_table_arr = []
@@ -311,7 +292,7 @@ class NMRiumDataConverter:
 
         max_area_value = 0.0
         for integral_value in arr_values:
-            integral_data = self.__read_range_data(integral_value)
+            integral_data = self._read_range_data(integral_value)
             xL, xU = integral_data['xExtent']['xL'], integral_data['xExtent']['xU']
             area = integral_data['area']
             max_area_value = max(max_area_value, area)

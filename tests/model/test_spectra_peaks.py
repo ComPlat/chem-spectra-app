@@ -1,7 +1,8 @@
-from werkzeug.datastructures import FileStorage
-from chem_spectra.controller.helper.file_container import FileContainer
-from chem_spectra.model.transformer import TransformerModel as TraModel
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
+from chem_spectra.lib.converter.share import Params
+from tests.model.spectra_meta import (
+    generated_core, generated_peaks_meta, target_peaks_meta,
+)
 
 
 target_dir = './tests/fixtures/'
@@ -24,59 +25,21 @@ separator_e = '$$ === CHEMSPECTRA PEAK TABLE EDIT ==='
 separator_a = '$$ === CHEMSPECTRA PEAK TABLE AUTO ==='
 separator = '$$ === CHEMSPECTRA INTEGRALS AND MULTIPLETS ==='
 
-def __generated_peaks_meta(orig_filename, params=False):
-    with open(target_dir + source_dir + orig_filename, 'rb') as f:
-        file = FileContainer(FileStorage(f))
-        molfile = FileContainer(FileStorage(None))
-        _, ccp, _ = TraModel(file, molfile, params).jcamp2cvp()
 
-    parts = ''.join(ccp.meta).split(separator)
-    assert len(parts) == 2
-
-    meta_content = parts[1]
-    return meta_content
-
-
-def __generated_core(orig_filename, params=False):
-    with open(target_dir + source_dir + orig_filename, 'rb') as f:
-        file = FileContainer(FileStorage(f))
-        molfile = FileContainer(FileStorage(None))
-        nicv, _, _ = TraModel(file, molfile, params).jcamp2cvp()
-    return nicv
-
-
-def __target_peaks_meta(filename):
-    meta_target = open(target_dir + result_dir + filename, 'rb')
-    return meta_target.read().decode('utf-8', errors='ignore')
-
-
-def __generated_composer(orig_filename, params=False):
-    with open(target_dir + source_dir + orig_filename, 'rb') as f:
-        file = FileContainer(FileStorage(f))
-        molfile = FileContainer(FileStorage(None))
-        _, composer, _ = TraModel(file, molfile, params).jcamp2cvp()
-    return composer
-
-
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-#
-# generate peaks + origin files
-#
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 def test_meta_IR():
-    meta_content = __generated_peaks_meta(IR_dx)
-    meta_target = __target_peaks_meta(meta_IR_dx)
+    meta_content = generated_peaks_meta(IR_dx)
+    meta_target = target_peaks_meta(meta_IR_dx)
     assert meta_content == meta_target
 
 
 def test_meta_1H():
-    meta_content = __generated_peaks_meta(H1_dx)
-    meta_target = __target_peaks_meta(meta_H1_dx)
+    meta_content = generated_peaks_meta(H1_dx)
+    meta_target = target_peaks_meta(meta_H1_dx)
     assert meta_content == meta_target
 
 
 def test_auto_peaks_exclude_1h_solvent_peaks():
-    core = __generated_core(H1_dx)
+    core = generated_core(H1_dx)
     assert core.auto_peaks is not None
     solvent_auto_peaks = [peak_x for peak_x in core.auto_peaks['x'] if 2.48 < peak_x < 2.52]
     solvent_edit_peaks = [peak_x for peak_x in core.edit_peaks['x'] if 2.48 < peak_x < 2.52]
@@ -87,25 +50,25 @@ def test_auto_peaks_exclude_1h_solvent_peaks():
 
 
 def test_meta_13C_CPD_dx():
-    meta_content = __generated_peaks_meta(C13_CPD_dx)
-    meta_target = __target_peaks_meta(meta_C13_CPD_dx)
+    meta_content = generated_peaks_meta(C13_CPD_dx)
+    meta_target = target_peaks_meta(meta_C13_CPD_dx)
     assert meta_content == meta_target
 
 
 def test_meta_13C_DEPT135():
-    meta_content = __generated_peaks_meta(C13_DEPT135_dx)
-    meta_target = __target_peaks_meta(meta_C13_DEPT135_dx)
+    meta_content = generated_peaks_meta(C13_DEPT135_dx)
+    meta_target = target_peaks_meta(meta_C13_DEPT135_dx)
     assert meta_content[:1500] == meta_target[:1500]
 
 
 def test_meta_SVS_790A_13C_jdx():
-    meta_content = __generated_peaks_meta(SVS_790A_13C_jdx)
-    meta_target = __target_peaks_meta(meta_SVS_790A_13C_jdx)
+    meta_content = generated_peaks_meta(SVS_790A_13C_jdx)
+    meta_target = target_peaks_meta(meta_SVS_790A_13C_jdx)
     assert meta_content == meta_target
 
 
 def test_auto_peaks_exclude_13c_solvent_peaks():
-    core = __generated_core(SVS_790A_13C_jdx)
+    core = generated_core(SVS_790A_13C_jdx)
     assert core.auto_peaks is not None
     # the chloroform triplet, +-32 Hz at 100 MHz; the window (74.16-80.16)
     # also holds sample peaks at 79.3 and 79.8, which stay
@@ -137,7 +100,6 @@ def test_solvent_filter_keeps_most_intense_peak_in_range():
     assert kept_solvent_peaks[0]['y'] == 100.0
 
 
-
 def test_solvent_filter_keeps_a_sample_peak_elsewhere_in_the_window():
     # the 13C chloroform window is +-3 ppm; only the triplet (+-32 Hz at
     # 100 MHz) is the solvent, not a sample signal 2.3 ppm away
@@ -163,20 +125,20 @@ def test_solvent_filter_keeps_a_sample_peak_elsewhere_in_the_window():
 #
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 def test_edit_meta_IR():
-    meta_content = __generated_peaks_meta('edit/edit_' + IR_dx)
-    meta_target = __target_peaks_meta('edit/edit_' + meta_IR_dx)
+    meta_content = generated_peaks_meta('edit/edit_' + IR_dx)
+    meta_target = target_peaks_meta('edit/edit_' + meta_IR_dx)
     assert meta_content == meta_target
 
 
 def test_edit_meta_1H():
-    meta_content = __generated_peaks_meta('edit/edit_' + H1_dx)
-    meta_target = __target_peaks_meta('edit/edit_' + meta_H1_dx)
+    meta_content = generated_peaks_meta('edit/edit_' + H1_dx)
+    meta_target = target_peaks_meta('edit/edit_' + meta_H1_dx)
     assert meta_content == meta_target
 
 
 def test_edit_meta_13C_DEPT135():
-    meta_content = __generated_peaks_meta('edit/edit_' + C13_DEPT135_dx)
-    meta_target = __target_peaks_meta('edit/edit_' + meta_C13_DEPT135_dx)
+    meta_content = generated_peaks_meta('edit/edit_' + C13_DEPT135_dx)
+    meta_target = target_peaks_meta('edit/edit_' + meta_C13_DEPT135_dx)
     assert meta_content == meta_target
 
 
@@ -191,8 +153,8 @@ params_1 = {
 
 
 def test_params_meta_IR_dx():
-    ps_meta_content = __generated_peaks_meta(IR_dx, params_1)
-    meta_target = __target_peaks_meta('ps/ps_' + meta_IR_dx)
+    ps_meta_content = generated_peaks_meta(IR_dx, params_1)
+    meta_target = target_peaks_meta('ps/ps_' + meta_IR_dx)
     assert ps_meta_content == meta_target
 
 
@@ -209,7 +171,7 @@ clear_peaks_params = {
 
 
 def test_clear_peaks_removes_previously_saved_edit_peaks():
-    meta_content = __generated_peaks_meta(
+    meta_content = generated_peaks_meta(
         'edit/edit_' + H1_dx, clear_peaks_params
     )
     edit_block = meta_content.split(separator_a)[0]
@@ -218,21 +180,21 @@ def test_clear_peaks_removes_previously_saved_edit_peaks():
 
 
 def test_clear_peaks_does_not_auto_detect():
-    meta_content = __generated_peaks_meta(H1_dx, clear_peaks_params)
+    meta_content = generated_peaks_meta(H1_dx, clear_peaks_params)
     edit_block = meta_content.split(separator_a)[0]
     assert '##NPOINTS=0\n' in edit_block
     assert '##PEAKTABLE= (XY..XY)\n##END=' in edit_block
 
 """
 def test_params_meta_1H():
-    ps_meta_content = __generated_peaks_meta(H1_dx, params_1)
-    meta_target = __target_peaks_meta('ps/ps_' + meta_H1_dx)
+    ps_meta_content = generated_peaks_meta(H1_dx, params_1)
+    meta_target = target_peaks_meta('ps/ps_' + meta_H1_dx)
     assert ps_meta_content == meta_target
 
 
 def test_params_meta_13C_DEPT135():
-    ps_meta_content = __generated_peaks_meta(C13_DEPT135_dx, params_1)
-    meta_target = __target_peaks_meta('ps/ps_' + meta_C13_DEPT135_dx)
+    ps_meta_content = generated_peaks_meta(C13_DEPT135_dx, params_1)
+    meta_target = target_peaks_meta('ps/ps_' + meta_C13_DEPT135_dx)
     assert ps_meta_content[:1500] == meta_target[:1500]
 
 
@@ -242,22 +204,22 @@ def test_params_meta_13C_DEPT135():
 #
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 def test_auto_params_meta_IR_dx():
-    auto_meta_content = __generated_peaks_meta('auto/auto_' + IR_dx, params_1)
-    meta_target = __target_peaks_meta('auto/auto_ps_' + meta_IR_dx)
+    auto_meta_content = generated_peaks_meta('auto/auto_' + IR_dx, params_1)
+    meta_target = target_peaks_meta('auto/auto_ps_' + meta_IR_dx)
     assert auto_meta_content == meta_target
 
 
 def test_auto_params_meta_1H():
-    auto_meta_content = __generated_peaks_meta('auto/auto_' + H1_dx, params_1)
-    meta_target = __target_peaks_meta('auto/auto_ps_' + meta_H1_dx)
+    auto_meta_content = generated_peaks_meta('auto/auto_' + H1_dx, params_1)
+    meta_target = target_peaks_meta('auto/auto_ps_' + meta_H1_dx)
     assert auto_meta_content == meta_target
 
 
 def test_auto_params_auto_meta_13C_DEPT135():
-    auto_meta_content = __generated_peaks_meta(
+    auto_meta_content = generated_peaks_meta(
         'auto/auto_' + C13_DEPT135_dx, params_1
     )
-    meta_target = __target_peaks_meta('auto/auto_ps_' + meta_C13_DEPT135_dx)
+    meta_target = target_peaks_meta('auto/auto_ps_' + meta_C13_DEPT135_dx)
     assert auto_meta_content == meta_target
 
 
@@ -267,22 +229,22 @@ def test_auto_params_auto_meta_13C_DEPT135():
 #
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 def test_edit_params_meta_IR_dx():
-    edit_meta_content = __generated_peaks_meta('edit/edit_' + IR_dx, params_1)
-    meta_target = __target_peaks_meta('auto/auto_ps_' + meta_IR_dx)
+    edit_meta_content = generated_peaks_meta('edit/edit_' + IR_dx, params_1)
+    meta_target = target_peaks_meta('auto/auto_ps_' + meta_IR_dx)
     assert edit_meta_content == meta_target
 
 
 def test_edit_params_meta_1H():
-    auto_meta_content = __generated_peaks_meta('edit/edit_' + H1_dx, params_1)
-    meta_target = __target_peaks_meta('auto/auto_ps_' + meta_H1_dx)
+    auto_meta_content = generated_peaks_meta('edit/edit_' + H1_dx, params_1)
+    meta_target = target_peaks_meta('auto/auto_ps_' + meta_H1_dx)
     assert auto_meta_content == meta_target
 
 
 def test_edit_params_auto_meta_13C_DEPT135():
-    auto_meta_content = __generated_peaks_meta(
+    auto_meta_content = generated_peaks_meta(
         'edit/edit_' + C13_DEPT135_dx, params_1
         )
-    meta_target = __target_peaks_meta('auto/auto_ps_' + meta_C13_DEPT135_dx)
+    meta_target = target_peaks_meta('auto/auto_ps_' + meta_C13_DEPT135_dx)
     assert auto_meta_content == meta_target
 
 
@@ -297,20 +259,20 @@ empty_params = {
 
 
 def test_empty_params_meta_IR_dx():
-    empty_meta_content = __generated_peaks_meta(IR_dx, empty_params)
-    meta_target = __target_peaks_meta(meta_IR_dx)
+    empty_meta_content = generated_peaks_meta(IR_dx, empty_params)
+    meta_target = target_peaks_meta(meta_IR_dx)
     assert empty_meta_content == meta_target
 
 
 def test_empty_params_meta_1H():
-    empty_meta_content = __generated_peaks_meta(H1_dx, empty_params)
-    meta_target = __target_peaks_meta(meta_H1_dx)
+    empty_meta_content = generated_peaks_meta(H1_dx, empty_params)
+    meta_target = target_peaks_meta(meta_H1_dx)
     assert empty_meta_content == meta_target
 
 
 def test_empty_params_meta_13C_DEPT135():
-    empty_meta_content = __generated_peaks_meta(C13_DEPT135_dx, empty_params)
-    meta_target = __target_peaks_meta(meta_C13_DEPT135_dx)
+    empty_meta_content = generated_peaks_meta(C13_DEPT135_dx, empty_params)
+    meta_target = target_peaks_meta(meta_C13_DEPT135_dx)
     assert empty_meta_content[:1500] == meta_target[:1500]
 
 
@@ -328,8 +290,8 @@ params_2 = {
 
 
 def test_shift_edit_params_meta_1H():
-    auto_meta_content = __generated_peaks_meta('edit/edit_' + H1_dx, params_2)
-    meta_target = __target_peaks_meta('shift/shift_edit_' + meta_H1_dx)
+    auto_meta_content = generated_peaks_meta('edit/edit_' + H1_dx, params_2)
+    meta_target = target_peaks_meta('shift/shift_edit_' + meta_H1_dx)
     assert auto_meta_content == meta_target
 
 
@@ -343,10 +305,10 @@ params_3 = {
 
 
 def test_inherit_wihtout_params_1H():
-    inherit_meta_content = __generated_peaks_meta(
+    inherit_meta_content = generated_peaks_meta(
         'edit/inherit_' + H1_dx, params_3
     )
-    meta_target = __target_peaks_meta('edit/inherit_' + meta_H1_dx)
+    meta_target = target_peaks_meta('edit/inherit_' + meta_H1_dx)
     assert inherit_meta_content == meta_target
 """
 
@@ -401,7 +363,7 @@ def test_an_unlabelled_acetone_spectrum_is_referenced_at_29_84():
     import numpy as np
     converter = JcampCurveConverter.__new__(JcampCurveConverter)
     converter.ncl = '13C'
-    converter.params = {'ref_name': None}
+    converter.params = Params({'ref_name': None})
     converter.dic = {}
     converter.peaks_point_down = False
     converter.technique = SimpleNamespace(negative_peaks=False)

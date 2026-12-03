@@ -113,3 +113,35 @@ def test_each_core_carries_its_descriptor(name, tmp_path):
 
     assert isinstance(core.technique, SpectrumTechnique)
     assert core.technique is SPECTRUM_TECHNIQUES[key]
+
+
+# What the composers read off a core without checking it is there.
+CURVE_CORES = ('JcampCurveConverter', 'NMRiumDataConverter')
+CURVE_FLAGS = ('transmittance_recorded', 'draw_y_inverted', 'peaks_point_down')
+
+
+@pytest.mark.parametrize('name', sorted(CORES))
+def test_each_core_carries_params(name, tmp_path):
+    core = CORES[name][0](tmp_path)
+
+    assert isinstance(core.params, dict)
+
+
+def test_an_mzml_core_carries_no_integrations(tmp_path):
+    """The composer reads integrals and multiplets from `core.params`; MS
+    has neither, whatever the request sent."""
+    with open(FIXTURES + 'ms/svs813f1.mzML', 'rb') as f:
+        core = MSConverter(
+            FileContainer(FileStorage(f)),
+            {**MS_PARAMS, 'integration': {'stack': [{'xL': 1, 'xU': 2}]}},
+        )
+
+    assert core.params == {}
+
+
+@pytest.mark.parametrize('name', CURVE_CORES)
+def test_each_curve_core_declares_the_flags_the_composer_reads(name, tmp_path):
+    core = CORES[name][0](tmp_path)
+
+    for flag in CURVE_FLAGS:
+        assert isinstance(getattr(core, flag), bool), flag

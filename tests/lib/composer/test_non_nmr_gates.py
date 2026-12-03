@@ -18,6 +18,7 @@ from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
 from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.composer.base import BaseComposer
+from chem_spectra.lib.converter.share import Params
 
 source_nmr = './tests/fixtures/source/1H.dx'
 source_ir = './tests/fixtures/source/IR.dx'
@@ -34,9 +35,12 @@ def _composer(path):
 
 def _repair(composer):
     """Re-run the gate with an integration/multiplicity pair in params."""
-    composer.core.params['integration'] = {'refArea': 1, 'refFactor': 1,
-                                           'shift': 0, 'stack': [dict(ITG)]}
-    composer.core.params['multiplicity'] = {'stack': [dict(MPY)]}
+    composer.core.params = Params({
+        **composer.core.params,
+        'integration': {'refArea': 1, 'refFactor': 1,
+                        'shift': 0, 'stack': [dict(ITG)]},
+        'multiplicity': {'stack': [dict(MPY)]},
+    })
     composer.itgs, composer.mpys, composer.all_itgs = [], [], []
     composer.prepare_itg_mpy()
     return composer
@@ -84,6 +88,7 @@ def test_gates_treat_a_core_without_non_nmr_as_non_nmr():
     (tests/lib/converter/test_every_core_carries_a_descriptor.py).
     """
     class CoreWithoutNonNmr:
+        technique = None
         params = {'integration': {'refArea': 1, 'refFactor': 1, 'shift': 0,
                                   'stack': [dict(ITG)]},
                   'multiplicity': {'stack': [dict(MPY)]}}

@@ -173,3 +173,17 @@ def test_combine_images_of_mass_spectra(client):
         members = archive.namelist()
         assert len(members) == 1
         assert archive.read(members[0]).startswith(b'\x89PNG')
+
+
+def test_a_malformed_json_field_is_a_422_naming_it(client):
+    with open(target_dir + source_dir + file_jdx, 'rb') as f:
+        data = dict(
+            file=(io.BytesIO(f.read()), '13C-DEPT135.dx'),
+            integration='{not json',
+        )
+    response = client.post(
+        '/zip_jcamp_n_img', content_type='multipart/form-data', data=data,
+    )
+
+    assert response.status_code == 422
+    assert 'integration' in response.get_json()['error']
