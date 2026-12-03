@@ -98,13 +98,13 @@ def test_the_bagit_combined_image_uses_names_not_indices(saved_figures):
     """
     import tempfile
     import zipfile
-    from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+    from chem_spectra.model.bagit import BagItModel
 
     with tempfile.TemporaryDirectory() as td:
         archive = './tests/fixtures/source/bagit/cv/File053_BagIt.zip'
         with zipfile.ZipFile(archive, 'r') as z:
             z.extractall(td)
-        _ = BagItBaseConverter(td).combined_image
+        _ = BagItModel(td).combined_image
 
     assert saved_figures, 'no image was saved'
     drawn = _curve_labels(saved_figures[-1])

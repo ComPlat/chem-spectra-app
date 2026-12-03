@@ -62,7 +62,7 @@ Important external integrations:
 
 - `URL_NSHIFTDB` is used by `chem_spectra/model/inferencer.py` for NMR predictions.
 - `URL_DEEPIR` is used by `chem_spectra/model/inferencer.py` for IR predictions.
-- msconvert is called by `chem_spectra/lib/converter/ms.py` for RAW mass spectrometry conversion: `msconvert_docker` locally, the `msconvert` sidecar in the container images.
+- msconvert is called by `chem_spectra/lib/converter/msconvert.py` for RAW mass spectrometry conversion: `msconvert_docker` locally, the `msconvert` sidecar in the container images.
 - `Dockerfile.p2d` and `docker-compose.p2d.yml` describe the developer deployment (Dokploy): an app service and an `msconvert` service. Production runs the bakery-built image through ChemOrc.
 
 ## 3. High-level architecture
@@ -152,7 +152,7 @@ For prediction requests, the flow is similar but `InferencerModel` is involved:
 
 `TransformerModel` is the main gateway for file transformation.
 
-Before changing conversion behavior, read `chem_spectra/model/transformer.py`. The most important method is `to_composer()`.
+Before changing conversion behavior, read `chem_spectra/model/transformer.py`. The most important method is `convert()`, which returns a `Conversion`: one shape for every kind of upload.
 
 What a developer should know:
 
@@ -208,7 +208,7 @@ Converters read source data:
 - `MSConverter` reads RAW, mzML, and mzXML workflows.
 - `CdfBaseConverter` and `CdfMSConverter` handle CDF mass spectra.
 - `FidBaseConverter` and `FidHasBruckerProcessed` handle Bruker FID data.
-- `BagItBaseConverter` handles BagIt archives.
+- `BagItModel` handles BagIt archives.
 - `NMRiumDataConverter` handles supported NMRium JSON data.
 
 Composers generate output:

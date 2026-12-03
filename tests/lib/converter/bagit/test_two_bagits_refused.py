@@ -7,7 +7,7 @@ were dropped with no message.
 
 The cause is one line. `find_dir` (`model/transformer.py`) returns the first
 directory containing `bagit.txt` and stops, and `to_composer` hands that single
-directory to `BagItBaseConverter`.
+directory to `BagItModel`.
 
 Processing both was the wrong fix. The reporter said so in the issue: *"two
 bagits are normally different Datasets"*, and *"ELN needs to send feedback /
@@ -96,7 +96,7 @@ def test_find_dirs_returns_every_match_not_the_first():
     symptom."""
     import os
     import tempfile
-    from chem_spectra.model.transformer import find_dirs, find_dir
+    from chem_spectra.model.upload_routing import find_dirs, find_dir
 
     with tempfile.TemporaryDirectory() as root:
         for name in ('alpha', 'beta'):

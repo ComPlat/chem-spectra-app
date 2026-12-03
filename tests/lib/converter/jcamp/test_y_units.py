@@ -41,8 +41,9 @@ from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.reader import read_jcamp
 from chem_spectra.lib.converter.jcamp.curve import (
-    JcampCurveConverter, UnconvertibleSpectrum, is_transmittance_unit,
+    JcampCurveConverter, UnconvertibleSpectrum,
 )
+from chem_spectra.lib.converter.jcamp.units import is_transmittance_unit
 from chem_spectra.lib.converter.jcamp.techniques import SPECTRUM_TECHNIQUES
 
 ABSORBANCE_SHAPED = './tests/fixtures/source/JPK-948.jdx'   # declares ABSORBANCE
@@ -723,7 +724,7 @@ def _bagit_overlay_ylim(tmp_path, invert, saved_figures):
     The archive's combined image is saved after every member's own, so it
     is the last figure saved."""
     import zipfile
-    from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+    from chem_spectra.model.bagit import BagItModel
 
     with zipfile.ZipFile(
             './tests/fixtures/source/bagit/cv/File053_BagIt.zip') as archive:
@@ -732,7 +733,7 @@ def _bagit_overlay_ylim(tmp_path, invert, saved_figures):
         member = tmp_path / 'data' / name
         member.write_bytes(_with_inversion_record(member.read_bytes()))
 
-    BagItBaseConverter(str(tmp_path))
+    BagItModel(str(tmp_path))
     return saved_figures[-1].axes[0].get_ylim()
 
 
@@ -1019,7 +1020,7 @@ def test_a_header_less_single_row_is_seen(tmp_path):
         tmp_path, '$OBSERVEDMULTIPLETS',
         '\n(1, 6.31, 8.13, 7.11, 1.08, 1, m, A)')
     converter = JcampCurveConverter(JcampBaseConverter(str(source), {}))
-    has_rows = converter._JcampCurveConverter__record_has_rows
+    has_rows = converter._record_has_rows
     assert has_rows('$OBSERVEDMULTIPLETS') is True
     assert has_rows('$OBSERVEDINTEGRALS') is False
 

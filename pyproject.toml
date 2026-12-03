@@ -23,7 +23,7 @@ dependencies = [
   # wrote `np.dtype('a8')`, an alias numpy 2.5 removed; the chemotion-main
   # pin below no longer does.
   "numpy>=2.0,<3",
-  # Imported directly by lib/external/chemotion_converter_lcms.py. It was
+  # Imported directly by lib/lcms/frame.py and lib/lcms/jcamp.py. It was
   # never declared and arrived only as a pyopenms transitive dependency, so a
   # pyopenms release that drops it would have broken us with an ImportError.
   "pandas>=2.3,<4",

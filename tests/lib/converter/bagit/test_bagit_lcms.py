@@ -4,8 +4,8 @@ import os
 import tempfile
 
 from chem_spectra.lib.composer.lcms_converter_app import LCMSConverterAppComposer
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
-from chem_spectra.lib.converter.bagit.lcms_builder import (
+from chem_spectra.model.bagit import BagItModel
+from chem_spectra.model.lcms_builder import (
     build_lcms_composer,
     classify_lcms_stems,
 )
@@ -73,7 +73,7 @@ def test_lcms_only_bagit_groups_into_single_composer():
             'lc_c.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS C'),
         })
 
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
 
         assert converter.data is not None
         assert len(converter.data) == 3
@@ -91,7 +91,7 @@ def test_lcms_only_bagit_get_base64_data_returns_all_curves():
             'lc_a.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS A'),
             'lc_b.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS B'),
         })
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
         base64_list = converter.get_base64_data()
         assert base64_list is not None
         assert len(base64_list) == 2
@@ -106,7 +106,7 @@ def test_mixed_bagit_keeps_existing_branches_and_adds_lcms_group():
             'd_lcms.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS D'),
         })
 
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
 
         assert converter.data is not None
         assert len(converter.data) == 4
@@ -119,7 +119,7 @@ def test_pure_cv_bagit_remains_strictly_master_compatible():
             'a_cv.jdx': CV_JDX_TEMPLATE.format(title='CV A'),
             'b_cv.jdx': CV_JDX_TEMPLATE.format(title='CV B'),
         })
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
         assert len(converter.data) == 2
         assert converter.combined_image is not None
 
@@ -161,7 +161,7 @@ def test_flat_layout_lcms_groups_into_single_composer():
             'ms.edit.jdx': LCMS_JDX_TEMPLATE.format(title='MS edit'),
         })
 
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
 
         assert converter.data is not None
         assert len(converter.data) == 4
@@ -176,7 +176,7 @@ def test_flat_layout_ignores_non_jdx_siblings():
             'metadata.json': '{"foo": "bar"}',
         })
 
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
 
         assert converter.data is not None
         assert len(converter.data) == 1
@@ -199,7 +199,7 @@ def test_flat_layout_uvvis_only_is_not_lcms():
     with tempfile.TemporaryDirectory() as td:
         _write_flat_layout(td, {'uvvis.peak.jdx': uvvis_jdx})
 
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
 
         assert converter.data is not None
         assert len(converter.data) == 1
@@ -215,14 +215,14 @@ def test_bagit_layout_unchanged_when_data_subdir_present():
         with open(os.path.join(td, 'stray.jdx'), 'w', encoding='utf-8') as fh:
             fh.write(CV_JDX_TEMPLATE.format(title='Stray'))
 
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
 
         assert converter.data is not None
         assert len(converter.data) == 1
 
 
 def test_bagit_skips_lcms_group_when_builder_fails(monkeypatch):
-    import chem_spectra.lib.converter.bagit.lcms_builder as lcms_builder_module
+    import chem_spectra.model.lcms_builder as lcms_builder_module
 
     def boom(_paths, _params):
         raise RuntimeError('synthetic LCMS failure')
@@ -234,7 +234,7 @@ def test_bagit_skips_lcms_group_when_builder_fails(monkeypatch):
             'a_cv.jdx': CV_JDX_TEMPLATE.format(title='CV A'),
             'b_lcms.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS B'),
         })
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
         assert converter.data is not None
         assert len(converter.data) == 1
 
@@ -360,7 +360,7 @@ def test_bagit_archive_stems_include_both_uvvis_source_and_prebaked_peak(tmp_pat
     with open(tmp_path / 'bagit.txt', 'w', encoding='utf-8') as fh:
         fh.write('BagIt-Version: 0.97\n')
 
-    converter = BagItBaseConverter(str(tmp_path))
+    converter = BagItModel(str(tmp_path))
     assert converter.data is not None
     assert converter.archive_entry_stems == [
         'lcms_tic_neg',
@@ -429,7 +429,7 @@ def _decoded_jcamps(converter):
 def test_converter_bagit_with_one_uvvis_table_is_uvvis_not_lcms(tmp_path):
     _write_bagit_layout(str(tmp_path), {'table_01.jdx': CONVERTER_UVVIS})
 
-    converter = BagItBaseConverter(str(tmp_path))
+    converter = BagItModel(str(tmp_path))
 
     assert converter.spc_type == 'UVVIS'
     assert not any(isinstance(c, LCMSConverterAppComposer)
@@ -447,7 +447,7 @@ def test_converter_bagit_with_several_uvvis_tables_is_not_lcms(tmp_path):
         'table_03.jdx': CONVERTER_UVVIS,
     })
 
-    converter = BagItBaseConverter(str(tmp_path))
+    converter = BagItModel(str(tmp_path))
 
     assert converter.spc_type == 'UVVIS'
     assert len(converter.data) == 3
@@ -459,7 +459,7 @@ def test_bagit_with_hplc_uvvis_only_stays_lcms(tmp_path):
     # wavelength pages are what the LC/MS viewer reads.
     _write_bagit_layout(str(tmp_path), {'NTUPLES0.jdx': UVVIS_NTUPLES})
 
-    converter = BagItBaseConverter(str(tmp_path))
+    converter = BagItModel(str(tmp_path))
 
     assert converter.spc_type == 'lcms'
 
@@ -471,7 +471,7 @@ def test_openlab_bagit_stays_lcms_under_a_mapping_without_lcms_key(tmp_path):
         'NTUPLES1.jdx': MASS_SPEC_POS,
     })
 
-    converter = BagItBaseConverter(
+    converter = BagItModel(
         str(tmp_path), {'data_type_mapping': ELN_MAPPING_WITHOUT_LCMS})
 
     # the TIC is in the group, not merely some LC/MS composer next to it
@@ -498,7 +498,7 @@ $$ === CHEMSPECTRA UVVIS PEAK TABLE ===
         'x_lcms_uvvis.peak.jdx': peak,
     })
 
-    converter = BagItBaseConverter(str(tmp_path))
+    converter = BagItModel(str(tmp_path))
 
     assert converter.spc_type == 'lcms'
 
@@ -511,7 +511,7 @@ def test_paged_uvvis_chromatogram_labelled_uv_vis_stays_lcms(tmp_path):
     paged = UVVIS_NTUPLES.replace('##DATA TYPE=HPLC UV-VIS', '##DATA TYPE=UV-VIS')
     _write_bagit_layout(str(tmp_path), {'NTUPLES0.jdx': paged})
 
-    converter = BagItBaseConverter(str(tmp_path))
+    converter = BagItModel(str(tmp_path))
 
     assert converter.spc_type == 'lcms'
     assert 'lcms_uvvis' in converter.archive_entry_stems
@@ -523,7 +523,7 @@ def test_hplc_chromatogram_under_a_mapping_without_its_key_stays_lcms(tmp_path):
     }})
     _write_bagit_layout(str(tmp_path), {'NTUPLES0.jdx': UVVIS_NTUPLES})
 
-    converter = BagItBaseConverter(str(tmp_path), {'data_type_mapping': mapping})
+    converter = BagItModel(str(tmp_path), {'data_type_mapping': mapping})
 
     assert converter.spc_type == 'lcms'
 
@@ -539,7 +539,7 @@ def test_continuous_mass_spectrum_unnamed_by_the_mapping_is_grouped(tmp_path):
         'NTUPLES1.jdx': continuous,
     })
 
-    converter = BagItBaseConverter(
+    converter = BagItModel(
         str(tmp_path), {'data_type_mapping': ELN_MAPPING_WITHOUT_LCMS})
 
     assert converter.spc_type == 'lcms'
@@ -557,6 +557,6 @@ def test_lcms_members_keep_their_upload_names():
             'lc_c.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS C'),
         })
 
-        converter = BagItBaseConverter(td)
+        converter = BagItModel(td)
 
         assert converter.archive_entry_stems == ['lc_a', 'lc_b', 'lc_c']

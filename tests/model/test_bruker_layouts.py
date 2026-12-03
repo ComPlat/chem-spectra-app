@@ -12,7 +12,7 @@ import zipfile
 import pytest
 
 from chem_spectra.lib.converter.share import UnconvertibleSpectrum
-from chem_spectra.model.transformer import refuse_if_bruker_multi_dimensional
+from chem_spectra.model.upload_routing import refuse_if_bruker_multi_dimensional
 
 
 def _tree(root, paths):

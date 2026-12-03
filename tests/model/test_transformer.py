@@ -5,7 +5,7 @@ import zipfile
 import os
 
 from werkzeug.datastructures import FileStorage
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 from chem_spectra.model.transformer import TransformerModel
 from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
@@ -226,7 +226,7 @@ def test_convert2jcamp_bagit():
     and a test that asserted nothing passed it."""
     converter = _bagit_model().convert2jcamp()
 
-    assert isinstance(converter, BagItBaseConverter)
+    assert isinstance(converter, BagItModel)
     assert len(converter.data) == 3
     for jcamp in converter.get_base64_data():
         assert '##TITLE=' in base64.b64decode(jcamp).decode('utf-8')
@@ -246,7 +246,7 @@ def test_convert2img():
 def test_convert2img_bagit():
     converter = _bagit_model().convert2img()
 
-    assert isinstance(converter, BagItBaseConverter)
+    assert isinstance(converter, BagItModel)
     assert len(converter.images) == 3
     assert converter.combined_image is not None
 
@@ -269,7 +269,7 @@ def test_convert2jcamp_img_bagit():
 
     assert jcamp is False
     assert csv is False
-    assert isinstance(image, BagItBaseConverter)
+    assert isinstance(image, BagItModel)
     assert len(image.data) == 3
 
 
@@ -304,7 +304,7 @@ def _make_zip_filecontainer(name, files):
 
 def test_zip2cvp_with_flat_lcms_jdx_files_routes_to_bagit():
     """A plain zip containing LCMS ``.jdx`` files at the root must be picked
-    up and routed through ``BagItBaseConverter`` (no BagIt envelope needed)."""
+    up and routed through ``BagItModel`` (no BagIt envelope needed)."""
     file = _make_zip_filecontainer('lcms.zip', {
         'tic.peak.jdx': _LCMS_FLAT_JDX.format(title='TIC peak'),
         'tic.edit.jdx': _LCMS_FLAT_JDX.format(title='TIC edit'),
@@ -315,7 +315,7 @@ def test_zip2cvp_with_flat_lcms_jdx_files_routes_to_bagit():
 
     converter, composer, invalid_molfile = transformer.zip2cvp()
 
-    assert isinstance(converter, BagItBaseConverter)
+    assert isinstance(converter, BagItModel)
     assert composer is converter
     assert invalid_molfile is False
     assert converter.data is not None
@@ -333,7 +333,7 @@ def test_zip2cvp_with_flat_lcms_in_single_subfolder():
 
     converter, _, _ = transformer.zip2cvp()
 
-    assert isinstance(converter, BagItBaseConverter)
+    assert isinstance(converter, BagItModel)
     assert converter.data is not None
     assert len(converter.data) == 2
 

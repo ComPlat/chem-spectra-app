@@ -7,7 +7,7 @@ from chem_spectra.lib.composer.lcms_converter_app import (
     LCMSConverterAppComposer,
     has_uvvis_peak_marker,
 )
-from chem_spectra.lib.external.chemotion_converter_lcms import (
+from chem_spectra.lib.lcms.preview import (
     lcms_preview_image_from_jdx_files,
 )
 
