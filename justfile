@@ -25,7 +25,7 @@ cov:
     uv run python -m coverage run --source=chem_spectra -m pytest -q
     uv run python -m coverage report
 
-# modernization lint (ruff pyupgrade rules, target py312)
+# modernization lint (ruff pyupgrade rules, target py314)
 lint:
     uv run ruff check chem_spectra tests
 
@@ -33,7 +33,7 @@ lint:
 lint-fix:
     uv run ruff check chem_spectra tests --fix
 
-# static type checking; the exemption list lives in pyproject.toml
+# static type checking of the whole tree (no exempted modules)
 mypy:
     uv run mypy chem_spectra
 

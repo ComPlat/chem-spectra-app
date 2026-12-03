@@ -9,7 +9,6 @@ layout (header lines, `$$` column notes, an AREAS record, a LINK with a peak
 table block) around made-up data.
 """
 import base64
-import io
 import re
 
 from chem_spectra.lib.converter.jcamp.curve import peak_table_rows

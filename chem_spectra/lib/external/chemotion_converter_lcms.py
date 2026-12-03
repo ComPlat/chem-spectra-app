@@ -1,14 +1,10 @@
-# `tempfile.NamedTemporaryFile` is a function, so `NamedTemporaryFile | None`
-# cannot be evaluated; postponed annotations keep it a string on Python 3.12.
-from __future__ import annotations
-
 import io
 import json
 import os
 import re
 import tempfile
+from typing import IO
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 
@@ -63,7 +59,7 @@ def _lcms_preview_basename(paths: list[str], params: dict | None) -> str | None:
     return None
 
 
-class _NamedFile:
+class NamedFile:
     def __init__(self, fp, tmp_dir: tempfile.TemporaryDirectory):
         self._fp = fp
         self._tmp_dir = tmp_dir
@@ -82,13 +78,13 @@ class _NamedFile:
                 pass
 
 
-def _write_named_file(content: bytes, filename: str) -> _NamedFile:
+def _write_named_file(content: bytes, filename: str) -> NamedFile:
     tmp_dir = tempfile.TemporaryDirectory(prefix="chemotion_lcms_")
     path = os.path.join(tmp_dir.name, filename)
     fp = open(path, "w+b")
     fp.write(content)
     fp.seek(0)
-    return _NamedFile(fp, tmp_dir)
+    return NamedFile(fp, tmp_dir)
 
 
 def _as_float(value) -> float | None:
@@ -256,7 +252,7 @@ def _extract_ms_page(
         target_val = _float_from_label(target_page)
         if target_val is not None:
             numeric_pages = [(label, _float_from_label(label), xs, ys) for label, xs, ys in pages]
-            numeric_only = [p for p in numeric_pages if p[1] is not None]
+            numeric_only = [(label, v, xs, ys) for label, v, xs, ys in numeric_pages if v is not None]
             if numeric_only:
                 target_label = min(numeric_only, key=lambda p: abs(p[1] - target_val))[0]
         if target_label is None:
@@ -292,7 +288,6 @@ def _extract_ms_page_first_page_from_path(path: str) -> tuple[list[float], list[
             for raw in handle:
                 line = raw.rstrip("\n\r")
                 lines.append(line)
-                idx = len(lines) - 1
                 lu = line.upper()
                 if lu.startswith("##$CSTHRESHOLD"):
                     _, _, r = line.partition("=")
@@ -356,7 +351,7 @@ def _extract_uvvis_from_peak_content(content: str, target_wavelength=None):
 
     sections = content.split("$$ === CHEMSPECTRA UVVIS PEAK TABLE ===")
     for section in sections[1:]:
-        wavelength = None
+        wavelength: float | str | None = None
         for line in section.split("\n"):
             if line.startswith("##PAGE="):
                 try:
@@ -367,8 +362,8 @@ def _extract_uvvis_from_peak_content(content: str, target_wavelength=None):
         if wavelength is None:
             continue
 
-        xs = []
-        ys = []
+        trace_xs = []
+        trace_ys = []
         in_data_section = False
         for line in section.split("\n"):
             if "##DATA TABLE=" in line.upper():
@@ -385,11 +380,11 @@ def _extract_uvvis_from_peak_content(content: str, target_wavelength=None):
                     x_val = _as_float(parts[0].strip())
                     y_val = _as_float(parts[1].strip())
                     if x_val is not None and y_val is not None:
-                        xs.append(x_val)
-                        ys.append(y_val)
+                        trace_xs.append(x_val)
+                        trace_ys.append(y_val)
 
-        if xs and ys:
-            data_by_wavelength[wavelength] = (xs, ys)
+        if trace_xs and trace_ys:
+            data_by_wavelength[wavelength] = (trace_xs, trace_ys)
 
     edit_sections = content.split("$$ === CHEMSPECTRA PEAK TABLE EDIT ===")
     for section in edit_sections[1:]:
@@ -478,9 +473,9 @@ def _extract_uvvis_from_peak_content(content: str, target_wavelength=None):
     if wl_key is None:
         wl_key = min(numeric_only, key=lambda p: p[1])[0] if numeric_only else list(data_by_wavelength.keys())[0]
 
-    xs, ys = data_by_wavelength[wl_key]
-    xs = np.asarray(xs, float)
-    ys = np.asarray(ys, float)
+    raw_xs, raw_ys = data_by_wavelength[wl_key]
+    xs = np.asarray(raw_xs, float)
+    ys = np.asarray(raw_ys, float)
 
     edit_peaks = peaks_by_wavelength.get(wl_key, [])
     integrations = integrations_by_wavelength.get(wl_key, [])
@@ -646,7 +641,7 @@ def _classify_lcms_header(header: dict) -> tuple[str | None, str | None]:
 def lcms_preview_image_from_jdx_files(
     jdx_files: list,
     params: dict | None = None,
-) -> tempfile.NamedTemporaryFile | None:
+) -> NamedFile | None:
     """Build LC/MS preview PNG."""
     if not jdx_files:
         return None
@@ -766,7 +761,7 @@ def lcms_preview_image_from_jdx_files(
     fig, axes = plt.subplots(2, 1)
     uvvis_ax, ms_ax = axes
 
-    if has_uvvis:
+    if uvvis_data is not None:
         xs, ys, edit_peaks, integrations, _wl = uvvis_data
         x_scale = 1.0 if (uvvis_x_units and "MINUTE" in uvvis_x_units.upper()) else (1.0 / 60.0)
         xs_min = xs * x_scale
@@ -958,7 +953,7 @@ def lcms_df_from_peak_jdx(jdx_path: str) -> pd.DataFrame | None:
         rows = []
         sections = content.split('$$ === CHEMSPECTRA UVVIS PEAK TABLE ===')
         for section in sections[1:]:
-            wavelength = None
+            wavelength: float | str | None = None
             for line in section.split('\n'):
                 if line.startswith('##PAGE='):
                     try:
@@ -1025,7 +1020,7 @@ def lcms_uvvis_peak_jcamp_from_df(
     params: dict | None = None,
     x_units: str | None = None,
     y_units: str | None = None,
-) -> tempfile.NamedTemporaryFile | None:
+) -> IO[bytes] | None:
     if lc_df is None or lc_df.empty or "wavelength" not in lc_df.columns:
         return None
 

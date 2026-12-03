@@ -84,7 +84,7 @@ def chemspectra_file_save():
             dst = FileContainer(item)
             list_file_items.append(dst)
             params['jcamp_idx'] = index
-            if dst:  # and allowed_file(file):
+            if dst:
                 tm = TraModel(dst, molfile=molfile, params=params)
                 tf_jcamp, tf_img, tf_csv = tm.convert2jcamp_img()
                 if (tf_csv is not None and tf_csv != False):
@@ -120,7 +120,7 @@ def chemspectra_file_save():
         )
     else:
         dst = FileContainer(request.files['dst'])
-        if dst:  # and allowed_file(file):
+        if dst:
             tm = TraModel(dst, molfile=molfile, params=params)
             tf_jcamp, tf_img, tf_csv = tm.convert2jcamp_img()
             if (tf_csv is not None and tf_csv != False):
@@ -167,7 +167,7 @@ def chemspectra_file_refresh():
             dst = FileContainer(item)
             list_file_items.append(dst)
             params['jcamp_idx'] = index
-            if dst:  # and allowed_file(file):
+            if dst:
                 tm = TraModel(dst, molfile=molfile, params=params)
                 tf_jcamp, tf_img, tf_csv = tm.convert2jcamp_img()
                 if (tf_csv is not None and tf_csv != False):

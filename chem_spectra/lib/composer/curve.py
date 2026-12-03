@@ -1,4 +1,3 @@
-from operator import truediv
 import json
 import matplotlib
 matplotlib.use('Agg')
@@ -303,13 +302,6 @@ class CurveComposer(BaseComposer):
         area_unit = cv_params.get('areaUnit', '')
         use_current_density = cv_params.get('useCurrentDensity', False)
 
-        axis_length_unit = ''
-        if isinstance(area_unit, str):
-            if 'cm' in area_unit:
-                axis_length_unit = 'cm'
-            elif 'mm' in area_unit:
-                axis_length_unit = 'mm'
-        
         meta.append(f"##$CSSCANRATE={scan_rate}\n")
         meta.append(f"##$CSSPECTRUMDIRECTION={spectrum_direction}\n")
         meta.append(f"##$CSWEAREAVALUE={area_value}\n")
@@ -321,8 +313,6 @@ class CurveComposer(BaseComposer):
         content = ['##$CSCYCLICVOLTAMMETRYDATA=\n']
         if self._technique().cyclic_voltammetry:
             listMaxMinPeaks = self.core.max_min_peaks_table
-            cyclicvolta_data = self.core.params['cyclicvolta']
-            current_jcamp_idx = self.core.params['jcamp_idx']
             if self.core.params['list_max_min_peaks'] is not None:
                 listMaxMinPeaks = self.core.params['list_max_min_peaks']
 
@@ -1102,14 +1092,12 @@ class CurveComposer(BaseComposer):
                 else:
                     delta = abs(x_max_peak - x_min_peak) * 1000
 
-                x_pecker = ''
                 # calculate ratio
                 if (y_min_peak == '' or y_max_peak == ''):
                     ratio = ''
                 else:
                     if 'pecker' in peak and peak['pecker'] is not None:
                         pecker = peak['pecker']
-                        x_pecker = pecker['x']
                         y_pecker = pecker['y']
                     first_expr = abs(y_min_peak) / abs(y_max_peak)
                     second_expr = 0.485 * abs(y_pecker) / abs(y_max_peak)

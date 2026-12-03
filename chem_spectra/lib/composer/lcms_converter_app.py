@@ -1,14 +1,10 @@
-# `tempfile.NamedTemporaryFile` is a function, so `NamedTemporaryFile | None`
-# cannot be evaluated; postponed annotations keep it a string on Python 3.12.
-from __future__ import annotations
-
 import re
-import tempfile
+from typing import IO
 import json
 import logging
-from typing import Optional
 
 from chem_spectra.lib.external.chemotion_converter_lcms import (
+    NamedFile,
     lcms_preview_image_from_jdx_files,
     lcms_df_from_peak_jdx,
     lcms_df_from_uvvis_jdx,
@@ -82,8 +78,8 @@ def has_uvvis_peak_marker(path: str | None) -> bool:
 class LCMSConverterAppComposer:
     def __init__(
         self,
-        jcamp_files: list[tempfile.NamedTemporaryFile],
-        image: tempfile.NamedTemporaryFile | None = None,
+        jcamp_files: list[IO[bytes]],
+        image: NamedFile | None = None,
         params: dict | None = None,
     ):
         self.data = jcamp_files
@@ -144,7 +140,7 @@ class LCMSConverterAppComposer:
         return " ".join(str(raw_value).splitlines()).strip()
 
     @staticmethod
-    def _read_lcms_mz_page_from_file(jdx_file: tempfile.NamedTemporaryFile | None) -> str:
+    def _read_lcms_mz_page_from_file(jdx_file: IO[bytes] | None) -> str:
         if not jdx_file:
             return ""
         try:
@@ -184,7 +180,7 @@ class LCMSConverterAppComposer:
                 self._image = preview
         return self._image
 
-    def _find_peak_or_edit_file(self) -> tempfile.NamedTemporaryFile | None:
+    def _find_peak_or_edit_file(self) -> IO[bytes] | None:
         for jdx_file in self.data:
             if jdx_file.name.lower().endswith(('peak.jdx', 'edit.jdx')):
                 return jdx_file

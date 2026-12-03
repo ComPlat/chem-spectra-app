@@ -695,7 +695,6 @@ class JcampCurveConverter:
             ys = np.asarray(ys, dtype=float) * scale
         ys = self.__refuse_unless_absorbance(ys)
         y_max = float(np.max(ys))
-        y_min = float(np.min(ys))
 
         if scale is None and float(np.median(ys)) >= 0.5 * y_max:
             # Only where the file declares no absorbance unit. A trace

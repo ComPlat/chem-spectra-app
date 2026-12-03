@@ -18,8 +18,7 @@ jobs:
       run: uv sync --frozen --all-groups
     - name: Lint (ruff)
       run: just lint
-    # Whole-tree check. Modules with pre-existing errors are exempted via
-    # [[tool.mypy.overrides]] in pyproject.toml; that list only ever shrinks.
+    # Whole-tree check, with no exempted modules.
     - name: Type check (mypy)
       run: just mypy
 
@@ -29,17 +28,14 @@ jobs:
     # 4.0.26299 does not run on it: Wine dies at startup ("socket: Function
     # not implemented"), refused by Docker's default seccomp profile.
     runs-on: ubuntu-26.04
-    # Both ends of the supported range. 3.14 is what the production image runs
-    # (Dockerfile.p2d); 3.12 is the floor `requires-python` still promises, and
-    # a matrix is the only thing that keeps that promise honest.
-    #
-    # The lockfile is resolved for 3.14, so only that leg can use it. The 3.12
-    # leg resolves from pyproject.toml instead -- which is also what checks
-    # that the declared specs still install on the floor.
+    # `requires-python` is ">= 3.14", so the floor is the only version tested,
+    # from the lockfile. Add a leg here when a newer Python should be checked;
+    # a leg other than the floor has to resolve from pyproject.toml, since the
+    # lockfile is resolved for the floor.
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.14"]
+        python-version: ["3.14"]
     steps:
     - uses: actions/checkout@v5
     - uses: astral-sh/setup-uv@v5
@@ -47,12 +43,7 @@ jobs:
         enable-cache: true
         python-version: ${{ matrix.python-version }}
     - name: Install dependencies
-      run: |
-        if [ "${{ matrix.python-version }}" = "3.14" ]; then
-          uv sync --frozen --all-groups
-        else
-          uv sync --all-groups
-        fi
+      run: uv sync --frozen --all-groups
     - name: Create tmp directory with permissions
       run: |
         mkdir -p chem_spectra/tmp

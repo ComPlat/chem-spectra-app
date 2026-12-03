@@ -1,6 +1,3 @@
-from test_spectra_peaks import (
-    __generated_peaks_meta, __target_peaks_meta,
-)
 
 
 params_0 = {

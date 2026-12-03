@@ -12,7 +12,7 @@ import pytest
 
 from chem_spectra.lib.converter.jcamp import base as base_module
 from chem_spectra.lib.converter.jcamp.techniques import (
-    SPECTRUM_TECHNIQUES, UNKNOWN_TECHNIQUE, SpectrumTechnique, technique_for,
+    SPECTRUM_TECHNIQUES, UNKNOWN_TECHNIQUE, technique_for,
 )
 from tests.lib.composer.test_curve_rendering_matrix import EXPECTED
 

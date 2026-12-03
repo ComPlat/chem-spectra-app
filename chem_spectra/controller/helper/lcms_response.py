@@ -1,5 +1,4 @@
 import json
-from typing import Optional
 from collections.abc import Iterable
 
 from flask import Response, make_response, send_file

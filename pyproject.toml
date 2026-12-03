@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "chem-spectra-app"
 version = "1.7.0"
-requires-python = ">= 3.12"
+requires-python = ">= 3.14"
 description = "A backend service to process files obtained from chemical spectroscopy."
 license = "MIT"
 readme = "README.md"
@@ -60,39 +60,32 @@ repository = "https://github.com/ComPlat/chem-spectra-app"
 py-modules = []
 
 
-# Modernization only: pyupgrade (UP) keeps the code on current-Python idioms.
-# The target is the floor `requires-python` promises, not the version the image
-# runs, so a fix suggested here cannot break the 3.12 leg of the CI matrix.
+# UP keeps the code on current-Python idioms; F catches unused and undefined
+# names; E722 refuses a bare `except:`, which turns any error -- a bug as much
+# as a bad file -- into a silent default. The target is the floor
+# `requires-python` promises, so a fix suggested here cannot break on any
+# version the package claims to support.
 [tool.ruff]
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
-select = ["UP"]
+select = ["UP", "F", "E722"]
+
+# A ratchet: the files that still hold a bare `except:`. Remove a file once
+# its handlers catch what they are meant to; never add one.
+[tool.ruff.lint.per-file-ignores]
+"chem_spectra/controller/helper/share.py" = ["E722"]
+"chem_spectra/lib/converter/fid/base.py" = ["E722"]
+"chem_spectra/lib/converter/fid/bruker.py" = ["E722"]
+"chem_spectra/lib/converter/jcamp/base.py" = ["E722"]
+"chem_spectra/lib/converter/ms.py" = ["E722"]
+"chem_spectra/lib/converter/share.py" = ["E722"]
+"chem_spectra/lib/shared/calc.py" = ["E722"]
+"chem_spectra/model/transformer.py" = ["E722"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 ignore_missing_imports = true
 
-# Type checking is a ratchet. The whole tree is checked; the modules listed
-# below carry pre-existing errors and are exempted for now.
-#
-# The list only ever gets shorter: when a change makes a module type-clean,
-# delete its entry in the same commit. Never add an entry -- that would mean a
-# clean module regressed, which is what this gate exists to prevent.
-#
-# This buys more than expected for an untyped codebase: 51 of 57 modules are
-# already clean, so the gate really does guard most of the tree. The six below
-# are the LC/MS and BagIt paths plus two single-error modules that the open PR
-# stack rewrites anyway.
-[[tool.mypy.overrides]]
-ignore_errors = true
-# 21 errors across these 6 of 57 modules when the gate was introduced.
-# The other 51 are enforced from day one and cannot regress.
-module = [
-    "chem_spectra.lib.composer.lcms_converter_app",
-    "chem_spectra.lib.composer.curve",
-    "chem_spectra.lib.converter.bagit.base",
-    "chem_spectra.lib.converter.bagit.lcms_builder",
-    "chem_spectra.lib.converter.fid.base",
-    "chem_spectra.lib.external.chemotion_converter_lcms",
-]
+# The whole tree is type-checked, with no exemptions. Keep it that way: fix
+# a new error rather than adding a [[tool.mypy.overrides]] entry.

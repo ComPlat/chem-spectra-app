@@ -1,4 +1,3 @@
-import nmrglue as ng
 import json
 import numpy as np
 from chem_spectra.lib.converter.datatable import DatatableModel
@@ -67,7 +66,7 @@ class NMRiumDataConverter:
         
         try:
             rawData = json.loads(self.file.core)
-        except ValueError as e:
+        except ValueError:
             return None
         
         
@@ -131,13 +130,13 @@ class NMRiumDataConverter:
                     experimentID = first_link['experimentID']
                     return experimentID
             return ''
-        except Exception as e:
+        except Exception:
             return ''
 
     def __check_displaying_spectrum(self, spectrum):
         try:
             return spectrum['info']['isFid'] == False
-        except Exception as e:
+        except Exception:
             return False
 
     def __parsing_xy_values(self, spectrumData):
