@@ -53,12 +53,20 @@ def test_fid_core_carries_the_nmr_descriptor(fid_composer):
 def test_fid_renders_with_nmr_axis_labels(fid_composer, saved_figures):
     """A FID gets the NMR labels.
 
-    These are the values the pre-refactor code produced. A generic-curve
-    fallback would give 'X (PPM)' / 'Y (ARBITRARY)' instead.
+    These are the values the pre-refactor code produced, but for the unit:
+    `ARBITRARY UNITS`, which used to be written `ARBITRARY`. A generic-curve
+    fallback would give 'X (PPM)' / 'Y (ARBITRARY UNITS)' instead.
     """
     drawn = _render_labels(fid_composer, saved_figures)
     assert drawn['x'] == 'Chemical shift (ppm)'
-    assert drawn['y'] == 'Intensity (arbitrary)'
+    assert drawn['y'] == 'Intensity (arbitrary units)'
+
+
+def test_a_fid_is_labelled_in_arbitrary_units(fid_composer):
+    """A FID declares no y unit of its own, so the app names one, in the
+    JCAMP-DX spelling: `ARBITRARY` alone is not a unit the standard defines."""
+    assert fid_composer.core.label['y'] == 'ARBITRARY UNITS'
+    assert '##YUNITS=ARBITRARY UNITS\n' in fid_composer.tf_jcamp().read().decode()
 
 
 def test_a_fid_resolves_to_the_nmr_descriptor(fid_composer):
