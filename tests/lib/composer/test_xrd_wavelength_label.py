@@ -9,8 +9,6 @@ import shutil
 
 import pytest
 
-import chem_spectra.lib.composer.curve as curve_module
-import chem_spectra.lib.converter.bagit.base as bagit_module
 from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
@@ -20,36 +18,23 @@ XRD = './tests/fixtures/source/xrd/Test_data_op_001_XRD.jdx'
 ANGSTROM = {'name': 'CuKalpha', 'value': 1.5406, 'label': 'Cu K-alpha', 'unit': 'Å'}
 
 
-def _xlabels(module, monkeypatch):
-    labels = []
-    real = module.plt.xlabel
-
-    def spy(text, **kwargs):
-        labels.append(text)
-        return real(text, **kwargs)
-
-    monkeypatch.setattr(module.plt, 'xlabel', spy)
-    return labels
-
-
 @pytest.mark.parametrize('wavelength, expected', [
     (None, 'WL=0.15406 nm'),
     (ANGSTROM, 'WL=1.5406 Å'),
 ])
-def test_the_single_image_label(monkeypatch, wavelength, expected):
+def test_the_single_image_label(saved_figures, wavelength, expected):
     params = {'waveLength': json.dumps(wavelength)} if wavelength else {}
-    labels = _xlabels(curve_module, monkeypatch)
     composer = CurveComposer(
         JcampCurveConverter(JcampBaseConverter(XRD, params)))
     composer.tf_img().close()
-    assert labels and labels[-1].endswith(expected)
+    assert saved_figures[-1].axes[0].get_xlabel().endswith(expected)
 
 
-def test_the_archive_overlay_label(tmp_path, monkeypatch):
+def test_the_archive_overlay_label(tmp_path, saved_figures):
     data = tmp_path / 'data'
     data.mkdir()
     for name in ('a.jdx', 'b.jdx'):
         shutil.copy(XRD, data / name)
-    labels = _xlabels(bagit_module, monkeypatch)
     BagItBaseConverter(str(tmp_path), {'waveLength': json.dumps(ANGSTROM)})
-    assert labels and labels[-1].endswith('WL=1.5406 Å')
+    assert saved_figures, 'no image was saved'
+    assert saved_figures[-1].axes[0].get_xlabel().endswith('WL=1.5406 Å')

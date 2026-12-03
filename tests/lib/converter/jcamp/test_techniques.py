@@ -5,6 +5,7 @@ The parity test is the check that stops these two drifting apart the way
 data_type.json drifted twelve entries behind chemotion-converter-app.
 """
 
+import dataclasses
 import json
 import os
 
@@ -89,5 +90,5 @@ def test_cyclic_voltammetry_flag_is_cyclic_voltammetry_only():
 
 
 def test_techniques_are_immutable():
-    with pytest.raises(Exception):
+    with pytest.raises(dataclasses.FrozenInstanceError):
         SPECTRUM_TECHNIQUES['NMR'].threshold = 1.0

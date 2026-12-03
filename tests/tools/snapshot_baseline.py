@@ -37,6 +37,7 @@ from pathlib import Path
 from werkzeug.datastructures import FileStorage
 
 from chem_spectra.controller.helper.file_container import FileContainer
+from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
 from chem_spectra.model.transformer import TransformerModel
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -188,6 +189,9 @@ def fixtures():
             found.append(path)
     for path in sorted((FIXTURES / 'source' / 'bruker').glob('*.zip')):
         found.append(path)
+    # The synthetic LC/MS BagIt (tests/tools/make_lcms_fixture.py): the only
+    # upload that drives the LC/MS reader and writer end to end.
+    found.append(FIXTURES / 'source' / 'lcms' / 'lcms_synthetic.zip')
     return found
 
 
@@ -202,6 +206,8 @@ def record(path):
     with open(path, 'rb') as handle:
         container = FileContainer(FileStorage(handle, filename=path.name))
         molfile = None
+        if path.parent.name == 'lcms':
+            return _drive(container, molfile, params)
         if ext == 'zip' and MOLFILE.exists():
             with open(MOLFILE, 'rb') as molhandle:
                 molfile = FileContainer(
@@ -236,6 +242,8 @@ def _drive(container, molfile, params, exact=True):
             _observables(c.core, c, exact=exact if idx == 0 else True)
             for idx, c in enumerate(composer)
         ]}
+    if isinstance(composer, BagItBaseConverter):
+        return _bagit_observables(composer)
     if isinstance(converter, list):
         converter = converter[0] if converter else None
     if converter is None or converter is False:
@@ -247,6 +255,24 @@ def _drive(container, molfile, params, exact=True):
     subject = getattr(composer, 'core', None) if composer else None
     return _observables(subject if subject is not None else converter,
                         composer or None, exact=exact)
+
+
+def _bagit_observables(bagit):
+    """A BagIt answers its members' composed JCAMPs, in order, plus images.
+    Each JCAMP is recorded by its member stem, length and hash."""
+    members = []
+    for stem, tf in zip(bagit.archive_entry_stems, bagit.data or [], strict=True):
+        body = _text(tf)
+        members.append({
+            'stem': stem,
+            'len': len(body) if body else 0,
+            'sha1': hashlib.sha1(body.encode()).hexdigest() if body else None,
+        })
+    return {
+        'bagit': members,
+        'images': len(bagit.images or []),
+        'combined_image': bagit.combined_image is not None,
+    }
 
 
 def snapshot_path(path):

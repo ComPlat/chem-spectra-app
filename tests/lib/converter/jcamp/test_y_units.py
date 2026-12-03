@@ -20,7 +20,7 @@ used to mirror the stored array with `max(y) - y` -- a display concern
 implemented as a data mutation, which destroys the baseline, skews the
 area-under-curve integration, travels into the exported JCAMP, and had to be
 labelled `X - inverted`, a unit JCAMP-DX does not define. It now moves the
-viewport instead: `plt.ylim` is drawn the other way up, the numbers are
+viewport instead: the y axis is drawn the other way up, the numbers are
 untouched, and the request is recorded as `##$CSINVERTY` for renderers
 downstream.
 
@@ -37,7 +37,6 @@ import re
 import numpy as np
 import pytest
 
-import chem_spectra.lib.composer.curve as curve_module
 from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.reader import read_jcamp
@@ -89,7 +88,7 @@ def _absorbance_probe(tmp_path, datatype='INFRARED SPECTRUM', params=None):
         '##YUNITS=ABSORBANCE\n',
         '##XYPOINTS=(XY..XY)\n',
     ]
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     target = tmp_path / 'absorbance.jdx'
     target.write_text(''.join(body))
@@ -135,23 +134,10 @@ def test_composed_units_agree_with_the_preserved_original(tmp_path):
 
 # - - - invert: the viewport, never the array - - -
 
-def _rendered_ylim(converter):
-    """The axis limits as drawn. They have to be read during `savefig`:
-    `tf_img` clears the figure straight after, which is why
-    `test_ms_orientation.py` spies in the same place."""
-    captured = {}
-    real_savefig = curve_module.plt.savefig
-
-    def spy(*args, **kwargs):
-        captured['ylim'] = curve_module.plt.gca().get_ylim()
-        return real_savefig(*args, **kwargs)
-
-    curve_module.plt.savefig = spy
-    try:
-        CurveComposer(converter).tf_img().close()
-    finally:
-        curve_module.plt.savefig = real_savefig
-    return captured['ylim']
+def _rendered_ylim(converter, saved_figures):
+    """The axis limits as drawn, read from the figure `tf_img` saved."""
+    CurveComposer(converter).tf_img().close()
+    return saved_figures[-1].axes[0].get_ylim()
 
 
 def test_invert_leaves_the_numbers_alone(tmp_path):
@@ -175,13 +161,13 @@ def test_the_mutation_is_gone_from_the_source():
     assert '- inverted' not in source
 
 
-def test_invert_draws_the_axis_the_other_way_up(tmp_path):
+def test_invert_draws_the_axis_the_other_way_up(tmp_path, saved_figures):
     """Measured from the render rather than asserted off the flag."""
-    low, high = _rendered_ylim(_absorbance_probe(tmp_path))
+    low, high = _rendered_ylim(_absorbance_probe(tmp_path), saved_figures)
     assert low < high, 'the plain render should ascend'
 
     top, bottom = _rendered_ylim(
-        _absorbance_probe(tmp_path, params={'invert_y': True}))
+        _absorbance_probe(tmp_path, params={'invert_y': True}), saved_figures)
     assert top > bottom, 'the inverted render should descend'
     assert (top, bottom) == pytest.approx((high, low)), (
         'only the direction should change, not the bounds')
@@ -314,7 +300,7 @@ def test_a_single_units_record_is_read_for_the_declared_unit(tmp_path):
         f'##NPOINTS={len(xs)}\n', f'##FIRSTY={ys[0]}\n',
         '##XYPOINTS=(XY..XY)\n',
     ]
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     target = tmp_path / 'single_units.jdx'
     target.write_text(''.join(body))
@@ -473,7 +459,7 @@ def _synthetic(tmp_path, ys, yunits='ABSORBANCE'):
         '##XUNITS=1/CM\n', f'##YUNITS={yunits}\n',
         '##XYPOINTS=(XY..XY)\n',
     ]
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     target = tmp_path / 'synthetic.jdx'
     target.write_text(''.join(body))
@@ -697,8 +683,8 @@ def _with_inversion_record(source):
     return first + b'\n##$CSINVERTY=true\n' + rest
 
 
-def _overlay_ylim(bodies):
-    import chem_spectra.model.transformer as transformer_module
+def _overlay_ylim(bodies, saved_figures):
+    """The combined image's y limits, read from the figure it was drawn on."""
     from werkzeug.datastructures import FileStorage
     from chem_spectra.controller.helper.file_container import FileContainer
     from chem_spectra.model.transformer import TransformerModel
@@ -707,45 +693,36 @@ def _overlay_ylim(bodies):
         FileContainer(FileStorage(io.BytesIO(body), filename=f's{idx}.dx'))
         for idx, body in enumerate(bodies)
     ]
-    captured = {}
-    real_savefig = transformer_module.plt.savefig
-
-    def spy(*args, **kwargs):
-        captured['ylim'] = transformer_module.plt.gca().get_ylim()
-        return real_savefig(*args, **kwargs)
-
-    transformer_module.plt.savefig = spy
-    try:
-        TransformerModel(None, params={'ext': 'dx'},
-                         multiple_files=files).tf_combine().close()
-    finally:
-        transformer_module.plt.savefig = real_savefig
-    return captured['ylim']
+    TransformerModel(None, params={'ext': 'dx'},
+                     multiple_files=files).tf_combine().close()
+    return saved_figures[-1].axes[0].get_ylim()
 
 
-def test_the_overlay_flips_when_every_curve_is_inverted():
+def test_the_overlay_flips_when_every_curve_is_inverted(saved_figures):
     with open(TRANSMITTANCE_SHAPED, 'rb') as handle:
         plain = handle.read()
     inverted = _with_inversion_record(plain)
-    low, high = _overlay_ylim([plain, plain])
+    low, high = _overlay_ylim([plain, plain], saved_figures)
     assert low < high, 'the plain overlay should ascend'
-    top, bottom = _overlay_ylim([inverted, inverted])
+    top, bottom = _overlay_ylim([inverted, inverted], saved_figures)
     assert (top, bottom) == pytest.approx((high, low)), (
         'only the direction should change, not the bounds')
 
 
-def test_a_mixed_overlay_stays_upright():
+def test_a_mixed_overlay_stays_upright(saved_figures):
     """One y axis per figure: flipping it would misdraw the upright curves."""
     with open(TRANSMITTANCE_SHAPED, 'rb') as handle:
         plain = handle.read()
-    low, high = _overlay_ylim([plain, _with_inversion_record(plain)])
+    low, high = _overlay_ylim([plain, _with_inversion_record(plain)], saved_figures)
     assert low < high
 
 
-def _bagit_overlay_ylim(tmp_path, invert):
-    """`invert` names which of the archive's members carry the record."""
+def _bagit_overlay_ylim(tmp_path, invert, saved_figures):
+    """`invert` names which of the archive's members carry the record.
+
+    The archive's combined image is saved after every member's own, so it
+    is the last figure saved."""
     import zipfile
-    import chem_spectra.lib.converter.bagit.base as bagit_module
     from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
 
     with zipfile.ZipFile(
@@ -755,34 +732,24 @@ def _bagit_overlay_ylim(tmp_path, invert):
         member = tmp_path / 'data' / name
         member.write_bytes(_with_inversion_record(member.read_bytes()))
 
-    captured = {}
-    real_savefig = bagit_module.plt.savefig
-
-    def spy(*args, **kwargs):
-        captured['ylim'] = bagit_module.plt.gca().get_ylim()
-        return real_savefig(*args, **kwargs)
-
-    bagit_module.plt.savefig = spy
-    try:
-        BagItBaseConverter(str(tmp_path))
-    finally:
-        bagit_module.plt.savefig = real_savefig
-    return captured['ylim']
+    BagItBaseConverter(str(tmp_path))
+    return saved_figures[-1].axes[0].get_ylim()
 
 
 BAGIT_MEMBERS = ('table_01.jdx', 'table_02.jdx', 'table_03.jdx')
 
 
-def test_the_bagit_overlay_flips_when_every_member_is_inverted(tmp_path):
+def test_the_bagit_overlay_flips_when_every_member_is_inverted(
+        tmp_path, saved_figures):
     """The archive overlay is a separate figure from tf_combine's."""
-    low, high = _bagit_overlay_ylim(tmp_path / 'plain', ())
+    low, high = _bagit_overlay_ylim(tmp_path / 'plain', (), saved_figures)
     assert low < high, 'the plain overlay should ascend'
-    top, bottom = _bagit_overlay_ylim(tmp_path / 'inverted', BAGIT_MEMBERS)
+    top, bottom = _bagit_overlay_ylim(tmp_path / 'inverted', BAGIT_MEMBERS, saved_figures)
     assert (top, bottom) == pytest.approx((high, low))
 
 
-def test_a_mixed_bagit_overlay_stays_upright(tmp_path):
-    low, high = _bagit_overlay_ylim(tmp_path, BAGIT_MEMBERS[:1])
+def test_a_mixed_bagit_overlay_stays_upright(tmp_path, saved_figures):
+    low, high = _bagit_overlay_ylim(tmp_path, BAGIT_MEMBERS[:1], saved_figures)
     assert low < high
 
 
@@ -1152,7 +1119,7 @@ def _ir_composer(tmp_path, **params):
 
 
 def test_the_marker_turns_with_the_viewport(tmp_path):
-    """The marker is a Path in points, which plt.ylim does not touch. Left
+    """The marker is a Path in points, which flipping the y limits does not touch. Left
     alone it pointed into the body of the peak it marks."""
     upright = _ir_composer(tmp_path)
     flipped = _ir_composer(tmp_path, invert_y=True)
@@ -1219,7 +1186,7 @@ def test_an_unmapped_datatype_keeps_its_units_through_two_composes(client,
          '##YUNITS=ABSORBANCE', f'##FIRSTX={xs[0]}',
          f'##LASTX={xs[-1]}', '##NPOINTS=11',
          f'##FIRSTY={ys[0]}', '##XYPOINTS=(XY..XY)']
-        + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys)]
+        + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys, strict=True)]
         + ['##END=', '']))
 
     first = _composed_jcamp(_post(client, str(source)))
@@ -1319,7 +1286,7 @@ def _no_datatype_file(tmp_path, name, wrapped):
               f'##FIRSTX={xs[0]}', f'##LASTX={xs[-1]}',
               '##NPOINTS=11', f'##FIRSTY={ys[0]}',
               '##XYPOINTS=(XY..XY)']
-             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys)]
+             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys, strict=True)]
              + ['##END='])
     if wrapped:
         block = (['##TITLE=outer', '##JCAMP-DX=5.00', '##DATA TYPE=LINK',
@@ -1373,7 +1340,7 @@ def _spectrum_without_datatype_beside_a_peak_table(tmp_path):
               f'##FIRSTX={xs[0]}', f'##LASTX={xs[-1]}',
               '##NPOINTS=11', f'##FIRSTY={ys[0]}',
               '##XYPOINTS=(XY..XY)']
-             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys)]
+             + [f'{x:.1f}, {y:.3f}' for x, y in zip(xs, ys, strict=True)]
              + ['##END=',
                 '##TITLE=peaks', '##JCAMP-DX=5.00',
                 '##DATA TYPE=UV/VIS PEAK TABLE',
@@ -1556,7 +1523,7 @@ def test_a_declared_absorbance_outranks_the_shape_heuristic(tmp_path):
             '##MAXX=500.0\n', '##MINY=1.8\n', '##MAXY=2.0\n',
             '##NPOINTS=101\n', '##FIRSTY=1.8\n', '##XUNITS=1/CM\n',
             '##YUNITS=ABSORBANCE\n', '##XYPOINTS=(XY..XY)\n']
-    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys)]
+    body += [f'{x:.6f}, {y:.6f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     source.write_text(''.join(body))
     converter = JcampCurveConverter(
@@ -1604,7 +1571,7 @@ def _curve(tmp_path, datatype, yunits, ys, name='curve.jdx'):
             f'##MINY={min(ys)}', f'##MAXY={max(ys)}',
             f'##NPOINTS={len(xs)}', f'##FIRSTY={ys[0]}',
             '##XFACTOR=1', '##YFACTOR=1', '##XYPOINTS=(XY..XY)']
-    rows = [f'{x:.1f}, {y:.6f}' for x, y in zip(xs, ys)]
+    rows = [f'{x:.1f}, {y:.6f}' for x, y in zip(xs, ys, strict=True)]
     target = tmp_path / name
     target.write_text('\n'.join(head + rows + ['##END=']) + '\n')
     return target

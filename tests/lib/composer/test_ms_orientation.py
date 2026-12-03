@@ -6,21 +6,20 @@ still unread, because nothing routes MS through `CurveComposer`, the
 field's only consumer.
 
 So this pins a value rather than fixing one, and it pins it against the
-measurement instead of against the table: `MSComposer.tf_img` never calls
-`plt.xlim`, so matplotlib autoscales, and all three fixtures render
+measurement instead of against the table: `MSComposer.tf_img` never sets
+the x limits, so matplotlib autoscales, and all three fixtures render
 ascending -- m/z low to high, as a mass spectrum is conventionally drawn.
 Routing MS through the shared composer makes the field live, and a pin
 measured from a render is what stops that silently mirroring every mass
 spectrum.
 
-Note the axis limits have to be read *during* `savefig`: `tf_img` calls
-`plt.clf()` immediately after, so reading them afterwards returns the
-default (0, 1) and proves nothing.
+The limits are read from the figure `tf_img` saved (the `saved_figures`
+fixture); each image is drawn on a figure of its own, which nothing clears
+afterwards.
 """
 
 import pytest
 
-import chem_spectra.lib.composer.ms as ms_module
 from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.ms import JcampMSConverter
@@ -33,20 +32,9 @@ MS_FIXTURES = [
 ]
 
 
-def _rendered_xlim(composer):
-    captured = {}
-    real_savefig = ms_module.plt.savefig
-
-    def spy_savefig(*args, **kwargs):
-        captured['xlim'] = ms_module.plt.gca().get_xlim()
-        return real_savefig(*args, **kwargs)
-
-    ms_module.plt.savefig = spy_savefig
-    try:
-        composer.tf_img().close()
-    finally:
-        ms_module.plt.savefig = real_savefig
-    return captured['xlim']
+def _rendered_xlim(composer, saved_figures):
+    composer.tf_img().close()
+    return saved_figures[-1].axes[0].get_xlim()
 
 
 def test_ms_registry_entry_is_not_reversed():
@@ -54,32 +42,23 @@ def test_ms_registry_entry_is_not_reversed():
 
 
 @pytest.mark.parametrize('fixture', MS_FIXTURES)
-def test_an_ms_render_is_ascending(fixture):
+def test_an_ms_render_is_ascending(fixture, saved_figures):
     """The measurement the registry value has to agree with."""
     composer = MSComposer(JcampMSConverter(JcampBaseConverter(fixture)))
-    low, high = _rendered_xlim(composer)
+    low, high = _rendered_xlim(composer, saved_figures)
     assert low < high, f'{fixture} rendered descending'
 
 
-def test_ms_composer_never_sets_xlim():
+def test_ms_composer_never_sets_xlim(saved_figures):
     """Why the render is ascending: nothing constrains the axis.
+
+    Setting the x limits turns the axis's x autoscaling off, so autoscaling
+    still on after the render means nothing set them.
 
     If this ever starts failing, MSComposer has begun choosing an
     orientation of its own and the registry value has to be re-derived from
     whatever it chooses.
     """
-    called = []
-    real_xlim = ms_module.plt.xlim
-
-    def spy_xlim(*args, **kwargs):
-        if args:
-            called.append(args)
-        return real_xlim(*args, **kwargs)
-
-    ms_module.plt.xlim = spy_xlim
-    try:
-        composer = MSComposer(JcampMSConverter(JcampBaseConverter(MS_FIXTURES[0])))
-        composer.tf_img().close()
-    finally:
-        ms_module.plt.xlim = real_xlim
-    assert called == []
+    composer = MSComposer(JcampMSConverter(JcampBaseConverter(MS_FIXTURES[0])))
+    composer.tf_img().close()
+    assert saved_figures[-1].axes[0].get_autoscalex_on() is True

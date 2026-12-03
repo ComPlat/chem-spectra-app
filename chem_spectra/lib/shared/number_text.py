@@ -34,5 +34,5 @@ def xy_lines(xs, ys):
     """`x, y` lines, one per point, for an `(XY..XY)` data table."""
     return [
         f'{x}, {y}\n'
-        for x, y in zip(_shortest(xs), _shortest(ys))
+        for x, y in zip(_shortest(xs), _shortest(ys), strict=False)
     ]

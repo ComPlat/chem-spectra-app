@@ -17,7 +17,6 @@ import re
 
 from werkzeug.datastructures import FileStorage
 
-import chem_spectra.model.transformer as transformer_module
 from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.model.transformer import TransformerModel
 
@@ -38,17 +37,11 @@ def _probe_bytes(datatype, descending=True):
     return body.encode()
 
 
-def _plotted(datatype, descending, monkeypatch):
-    """Run tf_combine and report the label/marker each trace was drawn with."""
-    drawn = []
-    real_plot = transformer_module.plt.plot
+def _plotted(datatype, descending, saved_figures):
+    """Run tf_combine and report the label/marker each trace was drawn with.
 
-    def spy_plot(*args, **kwargs):
-        if 'label' in kwargs:
-            drawn.append((kwargs.get('label'), kwargs.get('marker')))
-        return real_plot(*args, **kwargs)
-
-    monkeypatch.setattr(transformer_module.plt, 'plot', spy_plot)
+    A trace is a labelled line; matplotlib names unlabelled ones `_child<n>`.
+    """
 
     files = [
         FileContainer(FileStorage(io.BytesIO(_probe_bytes(datatype, descending)),
@@ -58,24 +51,27 @@ def _plotted(datatype, descending, monkeypatch):
     with open(MOLFILE) as molfile:
         TransformerModel(None, molfile=molfile, params={'ext': 'jdx'},
                          multiple_files=files).tf_combine()
-    return drawn
+    assert saved_figures, 'no image was saved'
+    return [(line.get_label(), line.get_marker())
+            for line in saved_figures[-1].axes[0].lines
+            if not line.get_label().startswith('_')]
 
 
-def test_ascending_sorption_trace_is_labelled_adsorption(monkeypatch):
-    drawn = _plotted('SORPTION-DESORPTION MEASUREMENT', False, monkeypatch)
+def test_ascending_sorption_trace_is_labelled_adsorption(saved_figures):
+    drawn = _plotted('SORPTION-DESORPTION MEASUREMENT', False, saved_figures)
     assert drawn, 'nothing was plotted'
     assert all(label == 'ADSORPTION' and marker == '^' for label, marker in drawn)
 
 
-def test_descending_sorption_trace_is_labelled_desorption(monkeypatch):
-    drawn = _plotted('SORPTION-DESORPTION MEASUREMENT', True, monkeypatch)
+def test_descending_sorption_trace_is_labelled_desorption(saved_figures):
+    drawn = _plotted('SORPTION-DESORPTION MEASUREMENT', True, saved_figures)
     assert drawn, 'nothing was plotted'
     assert all(label == 'DESORPTION' and marker == 'v' for label, marker in drawn)
 
 
-def test_another_technique_keeps_its_filename_and_no_marker(monkeypatch):
+def test_another_technique_keeps_its_filename_and_no_marker(saved_figures):
     """The control: same bytes, same direction, a technique without branches."""
-    drawn = _plotted('HPLC UV/VIS SPECTRUM', False, monkeypatch)
+    drawn = _plotted('HPLC UV/VIS SPECTRUM', False, saved_figures)
     assert drawn, 'nothing was plotted'
     assert all(label not in ('ADSORPTION', 'DESORPTION') for label, _ in drawn)
     assert all(marker == '' for _, marker in drawn)

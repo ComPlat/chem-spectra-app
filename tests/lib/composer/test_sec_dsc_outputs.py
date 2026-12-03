@@ -19,6 +19,7 @@ import re
 from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.jcamp.base import JcampBaseConverter
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
+from chem_spectra.lib.shared.figure import new_figure
 
 SOURCE = './tests/fixtures/source/hplc/chromatogram.jdx'
 
@@ -37,21 +38,10 @@ def _composer(datatype, extra_ldrs, tmp_path, params=None):
 
 
 def _info_box_text(composer):
-    """Capture whatever __generate_info_box writes, without rendering a file."""
-    captured = {}
-
-    class FakeAxes:
-        transAxes = object()
-
-        def text(self, *args, **kwargs):
-            captured['text'] = args[2] if len(args) > 2 else kwargs.get('s')
-
-    class FakePlot:
-        def gca(self):
-            return FakeAxes()
-
-    composer._CurveComposer__generate_info_box(FakePlot())
-    return captured.get('text')
+    """What __generate_info_box writes onto an axes, without rendering a file."""
+    _, ax = new_figure()
+    composer._CurveComposer__generate_info_box(ax)
+    return ax.texts[0].get_text() if ax.texts else None
 
 
 # - - - sec_headers - - -

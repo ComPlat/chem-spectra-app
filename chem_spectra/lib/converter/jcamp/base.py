@@ -392,7 +392,7 @@ class JcampBaseConverter:
                 return '15N'
             elif '29Si' in ncls:
                 return '29Si'
-        except: # noqa
+        except (KeyError, TypeError):  # no nucleus recorded
             pass
         return ''
 

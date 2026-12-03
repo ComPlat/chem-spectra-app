@@ -362,7 +362,7 @@ def _acetone_converter(params, dic):
     converter.dic = dic
     step = 19.5 / 100.6
     septet = [{'x': 29.84 + k * step, 'y': w}
-              for k, w in zip(range(-3, 4), [1.0, 3.0, 6.0, 7.0, 6.0, 3.0, 1.0])]
+              for k, w in zip(range(-3, 4), [1.0, 3.0, 6.0, 7.0, 6.0, 3.0, 1.0], strict=True)]
     carbonyl = [{'x': 206.26, 'y': 5.0}]
     sample = [{'x': 128.4, 'y': 9.0}]
     return converter, septet + carbonyl + sample

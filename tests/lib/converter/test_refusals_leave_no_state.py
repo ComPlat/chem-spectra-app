@@ -2,7 +2,9 @@
 
 Two ways it did. A refusal raised partway through an overlay left the curves
 already drawn on the module-global pyplot figure, and the next image the same
-worker rendered -- for a different request -- carried them. And an archive's
+worker rendered -- for a different request -- carried them. Each image now has
+a figure of its own, so the next overlay holds only its own curves. And an
+archive's
 transmittance refusal came only after every other member had been converted
 and rendered, which is work thrown away at best.
 """
@@ -10,14 +12,27 @@ and rendered, which is work thrown away at best.
 import io
 import json
 
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402
-import pytest  # noqa: E402
+import pytest
 
-from chem_spectra.lib.converter.share import UnconvertibleSpectrum  # noqa: E402
+from chem_spectra.lib.converter.share import UnconvertibleSpectrum
 
 MS_FILE = './tests/fixtures/source/ms/svs813f1.jdx'
+
+
+def _next_overlay_labels(client, saved_figures):
+    """The curve labels of the overlay a worker draws next."""
+    names = ['13C-DEPT135.dx', '13C-CPD.dx']
+    files = []
+    for name in names:
+        with open('./tests/fixtures/source/' + name, 'rb') as handle:
+            files.append((io.BytesIO(handle.read()), name))
+    response = client.post(
+        '/combine_images', content_type='multipart/form-data',
+        data={'files[]': files, 'list_file_names[]': names})
+    assert response.status_code == 200
+    ax = saved_figures[-1].axes[0]
+    return sorted(line.get_label() for line in ax.lines
+                  if not line.get_label().startswith('_'))
 
 
 def _curve(datatype, yunits='ABSORBANCE', xunits='NANOMETERS'):
@@ -32,16 +47,16 @@ def _curve(datatype, yunits='ABSORBANCE', xunits='NANOMETERS'):
             f'##MINY={min(ys)}', f'##MAXY={max(ys)}',
             f'##NPOINTS={len(xs)}', f'##FIRSTY={ys[0]}',
             '##XFACTOR=1', '##YFACTOR=1', '##XYPOINTS=(XY..XY)']
-    rows = [f'{x:.1f}, {y:.4f}' for x, y in zip(xs, ys)]
+    rows = [f'{x:.1f}, {y:.4f}' for x, y in zip(xs, ys, strict=True)]
     return '\n'.join(head + rows + ['##END=']) + '\n'
 
 
-def test_a_refused_overlay_leaves_no_curve_for_the_next_request(client):
+def test_a_refused_overlay_leaves_no_curve_for_the_next_request(
+        client, saved_figures):
     """The UV/VIS file sorts first and is drawn; the mass spectrum then
     refuses the transmittance request. Before, that curve stayed on the
     shared figure and turned up in whatever this worker drew next.
     """
-    plt.close('all')
     with open(MS_FILE, 'rb') as handle:
         ms = handle.read()
     response = client.post(
@@ -52,9 +67,8 @@ def test_a_refused_overlay_leaves_no_curve_for_the_next_request(client):
               'transmittance': 'true'})
     assert response.status_code == 422
     assert 'does not measure absorption' in json.loads(response.data)['error']
-    assert len(plt.gca().lines) == 0, (
-        f'a refused overlay left {len(plt.gca().lines)} curve(s) on the '
-        'shared figure')
+    assert _next_overlay_labels(client, saved_figures) == [
+        '13C-CPD.dx', '13C-DEPT135.dx']
 
 
 def test_an_archive_refuses_transmittance_before_converting_anything(
