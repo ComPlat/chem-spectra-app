@@ -218,6 +218,11 @@ def test_parse_params_axesUnits():
     parsed_data = parse_params(params)
     assert parsed_data['axesUnits'] == {"xUnit": "label x", "yUnit": "label y"}
 
+    # `axes` as an object: ignored, as an index naming no entry is, not a 500
+    params = {'axesUnits': '{"axes": {"0": {"xUnit": "label x", "yUnit": "label y"}}}'}
+    parsed_data = parse_params(params)
+    assert parsed_data['axesUnits'] is None
+
 def test_parse_params_data_type_mapping():
     #TODO: need to be updated
     assert 1==1

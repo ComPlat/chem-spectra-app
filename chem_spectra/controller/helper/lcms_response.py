@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import Iterable
 
 from flask import Response, make_response, send_file
@@ -14,7 +15,11 @@ def _materialize_uploads(uploads: Iterable) -> list:
     for item in uploads:
         container = FileContainer(item)
         if container and container.bcore:
-            temp_files.append(container.temp_file())
+            tf = container.temp_file()
+            # the copy is named `tmp` + random characters; an entry the
+            # classifier does not name is named after the upload instead
+            tf.source_name = os.path.basename(container.name or '')  # type: ignore[attr-defined]
+            temp_files.append(tf)
     return temp_files
 
 
@@ -39,7 +44,10 @@ def build_lcms_zip_response_from_uploads(
         preview = composer.tf_img()
 
         list_jcamps = composer.data or temp_files
-        entry_stems = classify_lcms_stems([f.name for f in list_jcamps])
+        entry_stems = classify_lcms_stems(
+            [f.name for f in list_jcamps],
+            [getattr(f, 'source_name', None) or None for f in list_jcamps],
+        )
         if len(entry_stems) != len(list_jcamps):
             entry_stems = [str(i) for i in range(len(list_jcamps))]
 

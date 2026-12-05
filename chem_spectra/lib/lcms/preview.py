@@ -4,6 +4,7 @@ at the chosen retention time below, and the file it is saved as.
 
 import io
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from matplotlib.ticker import MultipleLocator
 
 from chem_spectra.lib.shared.calc import cal_slope, get_curve_endpoint
 from chem_spectra.lib.lcms.parse import (
-    as_float, classify_lcms_content, extract_ms_page, extract_ms_page_first_page_from_path, extract_ms_peaks_from_param, extract_uvvis_from_peak_content, float_from_label, format_ms_page_label, format_rt_label, format_wavelength_label, mz_page_param_explicit, normalize_params, uvvis_units_from_content,
+    as_float, classify_lcms_content, has_uvvis_peak_marker, read_header_text, extract_ms_page, extract_ms_page_first_page_from_path, extract_ms_peaks_from_param, extract_uvvis_from_peak_content, float_from_label, format_ms_page_label, format_rt_label, format_wavelength_label, mz_page_param_explicit, normalize_params, uvvis_units_from_content,
 )
 from chem_spectra.lib.shared.figure import drawing, new_figure
 
@@ -109,18 +110,42 @@ def _jdx_paths(jdx_files: list) -> list[str]:
     return paths
 
 
-def _first_path(paths: list[str], matches, skip: str | None = None) -> str | None:
-    """The first readable path, other than `skip`, whose content `matches`."""
-    for path in paths:
-        if path == skip:
-            continue
-        try:
-            with open(path, encoding="utf-8", errors="ignore") as handle:
-                content = handle.read()
-            if matches(content):
-                return path
-        except OSError:
-            continue
+def _source_names(jdx_files: list) -> dict[str, str]:
+    """Each input's name in the upload, by path, where it was recorded: the
+    paths read are temporary copies named after nothing the user chose."""
+    names: dict[str, str] = {}
+    for entry in jdx_files:
+        path = getattr(entry, "name", None)
+        source = getattr(entry, "source_name", None)
+        if path and source:
+            names[path] = source
+    return names
+
+
+def _kind(path: str) -> str | None:
+    """The LC/MS kind of the file, from its header alone."""
+    try:
+        return classify_lcms_content(read_header_text(path))
+    except OSError:
+        return None
+
+
+_MZ_NAME_RE = re.compile(r"(?:^|[_\-. ])mz(?:$|[_\-. ])", re.IGNORECASE)
+
+
+def _mz_path(paths: list[str], source_names: dict[str, str], skip: str | None) -> str | None:
+    """The mass spectrum: the first file whose header says so; failing that,
+    the first unclassified file whose upload name has "mz" as a word
+    (`sample_mz.jdx`). The copy's own name is never used: its random
+    characters can hold "mz"."""
+    kinds = {path: _kind(path) for path in paths if path != skip}
+    for path, kind in kinds.items():
+        if kind == "mz":
+            return path
+    for path, kind in kinds.items():
+        name = source_names.get(path)
+        if kind is None and name and _MZ_NAME_RE.search(Path(name).stem):
+            return path
     return None
 
 
@@ -372,9 +397,10 @@ def lcms_preview_image_from_jdx_files(
     # `tmp` + eight random characters + the upload's name, and a name match
     # on "mz" took a TIC for the mass spectrum whenever those characters, or
     # the upload's own name, held "mz" -- and drew the TIC as one.
-    peak_path = _first_path(paths, lambda content: "CHEMSPECTRA UVVIS PEAK TABLE" in content)
-    mz_path = _first_path(
-        paths, lambda content: classify_lcms_content(content) == "mz", skip=peak_path)
+    # Only headers are read to tell them apart: a multi-page MZ JCAMP can be
+    # large, and the first page of it is read streamed below.
+    peak_path = next((path for path in paths if has_uvvis_peak_marker(path)), None)
+    mz_path = _mz_path(paths, _source_names(jdx_files), skip=peak_path)
 
     uvvis_data, uvvis_label, uvvis_x_units = _read_uvvis(peak_path, uvvis_wavelength)
     ms_data, ms_threshold, ms_page_label, ms_rt, ms_rt_label = _read_ms(

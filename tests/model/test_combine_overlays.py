@@ -250,3 +250,20 @@ def test_save_and_refresh_annotate_the_requested_spectrum(
     response = client.post(route, data=data, content_type='multipart/form-data')
     assert response.status_code == 200
     assert [call['ncl'] for call in overlays] == [ncl]
+
+
+def test_an_ms_file_without_the_scan_asked_for_is_left_out(overlays, saved_figures):
+    """`scan` is the request's, one for every MS file in the set; a file
+    with fewer scans was indexed past its end, and the request answered 500."""
+    result = _combine([_read(CV), _read(MS)], ['a.jdx', 'b.jdx'],
+                      params={'scan': 999})
+    assert result
+    result.close()
+    axes = _combined_axes(saved_figures)
+    assert [line.get_label() for line in axes.get_lines()
+            if not line.get_label().startswith('_')] == ['a.jdx']
+
+
+def test_an_overlay_of_ms_files_none_holding_the_scan_is_refused(overlays):
+    assert _combine([_read(MS), _read(MS)], ['a.jdx', 'b.jdx'],
+                    params={'scan': 999}) is False

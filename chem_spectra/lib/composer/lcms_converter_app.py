@@ -9,16 +9,14 @@ from chem_spectra.lib.lcms.frame import (
 from chem_spectra.lib.lcms.jcamp import (
     lcms_uvvis_peak_jcamp_from_df,
 )
-from chem_spectra.lib.lcms.parse import (
-    lcms_uvvis_units_from_jdx,
+from chem_spectra.lib.lcms.parse import (  # noqa: F401 -- re-exported
+    UVVIS_PEAK_MARKER, has_uvvis_peak_marker, lcms_uvvis_units_from_jdx,
 )
 from chem_spectra.lib.lcms.preview import (
     NamedFile, lcms_preview_image_from_jdx_files,
 )
 
 logger = logging.getLogger(__name__)
-
-UVVIS_PEAK_MARKER = "CHEMSPECTRA UVVIS PEAK TABLE"
 
 _UVVIS_DATA_TYPE_TOKENS = (
     "HPLC UV-VIS",
@@ -27,8 +25,6 @@ _UVVIS_DATA_TYPE_TOKENS = (
     "UV/VIS",
     "ULTRAVIOLET",
 )
-
-_MARKER_SCAN_CHUNK = 65536
 
 # jcampconverter (the frontend's JCAMP parser, react-spectra-editor's
 # ExtractJcamp) doesn't support the ##XYPOINTS= LDR, only
@@ -62,21 +58,6 @@ def _normalize_xypoints_ldr(path: str | None) -> None:
             handle.write(updated)
     except OSError:
         pass
-
-
-def has_uvvis_peak_marker(path: str | None) -> bool:
-    if not path:
-        return False
-    try:
-        with open(path, encoding='utf-8', errors='ignore') as handle:
-            while True:
-                chunk = handle.read(_MARKER_SCAN_CHUNK)
-                if not chunk:
-                    return False
-                if UVVIS_PEAK_MARKER in chunk:
-                    return True
-    except OSError:
-        return False
 
 
 class LCMSConverterAppComposer:
