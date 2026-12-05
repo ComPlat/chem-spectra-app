@@ -3,6 +3,7 @@ and mass-spectrum pages, peak tables and headers, and what kind of LC/MS
 file a header describes.
 """
 
+import itertools
 import json
 import os
 import re
@@ -417,7 +418,11 @@ def extract_uvvis_from_peak_content(content: str, target_wavelength=None):
     return xs, ys, edit_peaks, integrations, wl_key
 
 
-def _header_from_content(content: str, limit: int = 200) -> dict[str, str]:
+# what the LC/MS classifier reads of a file
+HEADER_LINES = 200
+
+
+def _header_from_content(content: str, limit: int = HEADER_LINES) -> dict[str, str]:
     header: dict[str, str] = {}
     for line in content.splitlines()[:limit]:
         if not line.startswith("##"):
@@ -427,6 +432,38 @@ def _header_from_content(content: str, limit: int = 200) -> dict[str, str]:
         key, value = line[2:].split("=", 1)
         header[key.strip()] = value.strip()
     return header
+
+
+UVVIS_PEAK_MARKER = "CHEMSPECTRA UVVIS PEAK TABLE"
+_MARKER_SCAN_CHUNK = 65536
+
+
+def has_uvvis_peak_marker(path: str | None) -> bool:
+    """Whether the file holds the UV/Vis peak table, read in chunks: the
+    marker can sit anywhere, and the file can be large. Each chunk keeps the
+    tail of the one before, so a marker split between two is still found."""
+    if not path:
+        return False
+    keep = len(UVVIS_PEAK_MARKER) - 1
+    tail = ""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as handle:
+            while True:
+                chunk = handle.read(_MARKER_SCAN_CHUNK)
+                if not chunk:
+                    return False
+                if UVVIS_PEAK_MARKER in tail + chunk:
+                    return True
+                tail = chunk[-keep:]
+    except OSError:
+        return False
+
+
+def read_header_text(path: str, limit: int = HEADER_LINES) -> str:
+    """The first `limit` lines of a file: all `classify_lcms_content` reads,
+    without loading a multi-page MZ JCAMP whole."""
+    with open(path, encoding="utf-8", errors="ignore") as handle:
+        return "".join(itertools.islice(handle, limit))
 
 
 def classify_lcms_content(content: str) -> str | None:
