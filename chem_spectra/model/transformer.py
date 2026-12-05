@@ -388,7 +388,9 @@ class TransformerModel:
             jbcv = JcampBaseConverter(tf.name, self.params)
             filename = shorten_label(file.name)
             if jbcv.typ == 'MS':
-                curves.append(_ms_overlay_curve(jbcv, filename))
+                ms_curve = _ms_overlay_curve(jbcv, filename)
+                if ms_curve is not None:
+                    curves.append(ms_curve)
                 tf.close()
                 continue
             try:
@@ -461,7 +463,7 @@ def _combine_extras(extraParams):
 
 
 def _ms_overlay_curve(jbcv, filename):
-    """A mass spectrum's curve in an overlay."""
+    """A mass spectrum's curve in an overlay; None without the scan asked for."""
     mscv = JcampMSConverter(jbcv)
     mscp = MSComposer(mscv)
     # The scan the spectrum's own image shows, drawn as sticks
@@ -470,7 +472,16 @@ def _ms_overlay_curve(jbcv, filename):
     # strongest peak (relative abundance, %), the quantity the
     # MS image's axis names; raw counts differ between
     # instruments by orders of magnitude.
-    scan = mscv.spectra[(mscv.edit_scan or mscv.auto_scan) - 1]
+    # `scan` is the request's, one for every file in the set; a file with
+    # fewer scans, or none decoded, is left out as an unparsable one is
+    idx = (mscv.edit_scan or mscv.auto_scan) - 1
+    if not mscv.spectra or not 0 <= idx < len(mscv.spectra):
+        logger.warning(
+            'no scan %d in %r; leaving it out of the combined image',
+            idx + 1, filename,
+        )
+        return None
+    scan = mscv.spectra[idx]
     ms_xs, ms_ys = scan[:, 0], scan[:, 1]
     if len(ms_ys) and np.max(ms_ys) > 0:
         ms_ys = 100.0 * ms_ys / np.max(ms_ys)
