@@ -141,3 +141,17 @@ def test_an_unexpected_error_in_a_header_read_is_not_swallowed():
 
     with pytest.raises(RuntimeError, match='a bug'):
         JcampCurveConverter(base)
+
+
+def test_each_factor_falls_back_on_its_own(tmp_path):
+    """A missing YFACTOR leaves a readable XFACTOR read. The two were read
+    as a pair, so one missing record reset both."""
+    path = _edited(tmp_path, 'IR.dx', '##XFACTOR=1', '##XFACTOR=2')
+    text = open(path, encoding='utf-8').read()
+    yfactor = next(line for line in text.splitlines() if line.startswith('##YFACTOR='))
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text.replace(yfactor + '\n', ''))
+
+    converter = _convert(path)
+
+    assert converter.factor['x'] == 2.0

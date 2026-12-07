@@ -1,10 +1,5 @@
-import matplotlib
-matplotlib.use('Agg')
-
-import tempfile  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-
-from chem_spectra.lib.composer.base import BaseComposer  # noqa: E402
+from chem_spectra.lib.composer.base import BaseComposer
+from chem_spectra.lib.shared.figure import drawing, new_figure, save_png
 
 
 TEXT_SPECTRUM_ORIG = '$$ === CHEMSPECTRA SPECTRUM ORIG ===\n'
@@ -104,27 +99,16 @@ class MSComposer(BaseComposer):
         return self.__prism(spc) + tuple([idx+1])
 
     def tf_img(self):
-        plt.rcParams['figure.figsize'] = [16, 9]
-        plt.rcParams['figure.dpi'] = 200
-        plt.rcParams['font.size'] = 14
-        # PLOT data
         blues_x, blues_y, greys_x, greys_y, _ = self.prism_peaks()
-        plt.bar(greys_x, greys_y, width=0, edgecolor='#dddddd')
-        plt.bar(blues_x, blues_y, width=0, edgecolor='#1f77b4')
+        with drawing():
+            fig, ax = new_figure()
+            ax.bar(greys_x, greys_y, width=0, edgecolor='#dddddd')
+            ax.bar(blues_x, blues_y, width=0, edgecolor='#1f77b4')
+            ax.set_xlabel('X (m/z)', fontsize=18)
+            ax.set_ylabel('Y (Relative Abundance)', fontsize=18)
+            ax.grid(False)
+            return save_png(fig)
 
-        # PLOT label
-        plt.xlabel('X (m/z)', fontsize=18)
-        plt.ylabel('Y (Relative Abundance)', fontsize=18)
-        plt.grid(False)
-
-        # Save
-        tf = tempfile.NamedTemporaryFile(suffix='.png')
-        plt.savefig(tf, format='png')
-        tf.seek(0)
-        plt.clf()
-        plt.cla()
-        return tf
-    
     def tf_csv(self):
         return None
 

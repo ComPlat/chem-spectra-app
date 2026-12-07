@@ -544,3 +544,19 @@ def test_continuous_mass_spectrum_unnamed_by_the_mapping_is_grouped(tmp_path):
 
     assert converter.spc_type == 'lcms'
     assert any(stem.startswith('lcms_mz') for stem in converter.archive_entry_stems)
+
+
+def test_lcms_members_keep_their_upload_names():
+    """Files the stem classifier cannot tell apart keep the names they were
+    uploaded with. Each is read from a temporary copy, and the copy's name --
+    `tmp` and eight random characters before it -- reached the answer."""
+    with tempfile.TemporaryDirectory() as td:
+        _write_bagit_layout(td, {
+            'lc_a.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS A'),
+            'lc_b.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS B'),
+            'lc_c.jdx': LCMS_JDX_TEMPLATE.format(title='LCMS C'),
+        })
+
+        converter = BagItBaseConverter(td)
+
+        assert converter.archive_entry_stems == ['lc_a', 'lc_b', 'lc_c']

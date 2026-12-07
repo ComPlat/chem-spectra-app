@@ -1,22 +1,22 @@
-import json
-import matplotlib
-matplotlib.use('Agg')
-
-import tempfile  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-import matplotlib.path as mpath  # noqa: E402
-import re  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib import ticker  # noqa: E402
-from matplotlib.patches import FancyArrowPatch
 import csv
+import json
+import re
+import tempfile
 
-from chem_spectra.lib.composer.base import (  # noqa: E402, F401
+import matplotlib.path as mpath
+import numpy as np
+from matplotlib import ticker
+from matplotlib.patches import FancyArrowPatch
+
+from chem_spectra.lib.composer.base import (  # noqa: F401
     extrac_dic, calc_npoints, BaseComposer
 )
-from chem_spectra.lib.composer.integration_utils import group_visual_splits  # noqa: E402
-from chem_spectra.lib.shared.calc import (  # noqa: E402
+from chem_spectra.lib.composer.integration_utils import group_visual_splits
+from chem_spectra.lib.shared.calc import (
     calc_mpy_center, calc_ks, get_curve_endpoint, cal_slope,
+)
+from chem_spectra.lib.shared.figure import (
+    drawing, label_in_powers_of_ten, new_figure, power_of_ten, save_png,
 )
 
 
@@ -569,7 +569,7 @@ class CurveComposer(BaseComposer):
                     'area': 1.0,
                 })
 
-    def plot_overlays(self, plt, y_values=None, adjust_xlim=True):
+    def plot_overlays(self, ax, y_values=None, adjust_xlim=True):  # noqa: C901
         """Draw this spectrum's annotations onto the current figure.
 
         Peaks, cyclic voltammetry max/min pairs, integrals, multiplets and
@@ -592,7 +592,7 @@ class CurveComposer(BaseComposer):
             (mpath.Path.MOVETO, (0, faktor * 5)),
             (mpath.Path.LINETO, (0, faktor * 20)),
         ]
-        codes, verts = zip(*path_data)
+        codes, verts = zip(*path_data, strict=True)
         marker = mpath.Path(verts, codes)
 
         circle = mpath.Path.unit_circle()
@@ -643,16 +643,16 @@ class CurveComposer(BaseComposer):
 
             # display the x and y value of each peak, the reference pair too
             for xs_, ys_ in ((x_peaks, y_peaks), (x_peaks_ref, y_peaks_ref)):
-                for x_pos, y_peak in zip(xs_, ys_):
+                for x_pos, y_peak in zip(xs_, ys_, strict=False):
                     peak_label = f'x: {x_pos:.2e}\ny: {y_peak:.2e}'
-                    plt.text(x_pos, y_peak + h * 0.1, peak_label)
+                    ax.text(x_pos, y_peak + h * 0.1, peak_label)
 
         if x_peaks:
-            plt.plot(x_peaks, y_peaks, 'r', ls='', marker=marker, markersize=50)
+            ax.plot(x_peaks, y_peaks, 'r', ls='', marker=marker, markersize=50)
         if x_peckers:
-            plt.plot(x_peckers, y_peckers, 'g', ls='', marker=marker, markersize=50)
+            ax.plot(x_peckers, y_peckers, 'g', ls='', marker=marker, markersize=50)
         if x_peaks_ref:
-            plt.plot(x_peaks_ref, y_peaks_ref, 'r', ls='', marker=cut_star_marker, markersize=50)
+            ax.plot(x_peaks_ref, y_peaks_ref, 'r', ls='', marker=cut_star_marker, markersize=50)
 
         # ----- PLOT integration -----
         refShift, refArea = self.refShift, self.refArea
@@ -660,7 +660,7 @@ class CurveComposer(BaseComposer):
         itg_value_position_y = y_min - h * 0.25
         if len(self.mpys) == 0:
             itg_value_position_y = y_min - h * 0.05
-        y_boundary_max = self.__draw_integrals(plt, refShift, refArea, y_max, h, itg_value_position_y)
+        y_boundary_max = self.__draw_integrals(ax, refShift, refArea, y_max, h, itg_value_position_y)
         y_boundary_min = itg_value_position_y - h * 0.1
 
         # ----- PLOT multiplicity (NMR only) -----
@@ -668,79 +668,78 @@ class CurveComposer(BaseComposer):
             mpy_h = y_min - h * 0.03
             for mpy in self.mpys:
                 xL, xU, typ = mpy['xExtent']['xL'] - refShift, mpy['xExtent']['xU'] - refShift, mpy['mpyType']    # noqa: E501
-                plt.plot([xL, xU], [mpy_h, mpy_h], color='#DA70D6')
-                plt.plot([xL, xL], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
-                plt.plot([xU, xU], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
-                plt.text((xL + xU) / 2, mpy_h - h * 0.01, f"{calc_mpy_center(mpy['peaks'], refShift, typ):0.3f} ({typ})", color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self.__rotated_anchor())  # noqa: E501
+                ax.plot([xL, xU], [mpy_h, mpy_h], color='#DA70D6')
+                ax.plot([xL, xL], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
+                ax.plot([xU, xU], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
+                ax.text((xL + xU) / 2, mpy_h - h * 0.01, f"{calc_mpy_center(mpy['peaks'], refShift, typ):0.3f} ({typ})", color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self.__rotated_anchor())  # noqa: E501
                 for p in mpy['peaks']:
                     x = p['x'] - refShift
-                    plt.plot([x, x], [mpy_h, mpy_h + h * 0.02], color='#DA70D6')
+                    ax.plot([x, x], [mpy_h, mpy_h + h * 0.02], color='#DA70D6')
 
-        self.__generate_info_box(plt)
+        self.__generate_info_box(ax)
         y_boundary_max = self.__draw_peaks(
-            plt, x_peaks, y_peaks, h, w,
+            ax, x_peaks, y_peaks, h, w,
             y_boundary_max * self.__label_headroom(),
             adjust_xlim=adjust_xlim,
         )
         return y_boundary_min, y_boundary_max
 
+    @drawing()
     def tf_img(self):
-        plt.rcParams['figure.figsize'] = [16, 9]
-        plt.rcParams['figure.dpi'] = 200
-        plt.rcParams['font.size'] = 14
+        fig, ax = new_figure()
+        technique = self._technique()
 
-        cv_info = self.__cv_display_info() if self._technique().cyclic_voltammetry else None
-        self._cv_density_scale = 1.0
-        if cv_info:
-            cv_display = cv_info.get('cv_display') or {}
-            scale_val = cv_display.get('yScaleFactor', 1.0) if isinstance(cv_display, dict) else 1.0
-            try:
-                self._cv_density_scale = float(scale_val)
-            except Exception:
-                self._cv_density_scale = 1.0
-
-        # PLOT data
+        self._cv_density_scale = (
+            self.__cv_display_scale() if technique.cyclic_voltammetry else 1.0)
         y_values = self.core.ys
-        if self._technique().cyclic_voltammetry and self._cv_density_scale != 1.0:
+        if technique.cyclic_voltammetry and self._cv_density_scale != 1.0:
             y_values = self.core.ys * self._cv_density_scale
-        plt.plot(self.core.xs, y_values)
-        x_max, x_min = self.core.boundary['x']['max'], self.core.boundary['x']['min']   # noqa: E501
 
+        ax.plot(self.core.xs, y_values)
+        self.__orient_x(ax)
+        y_boundary_min, y_boundary_max = self.plot_overlays(ax, y_values)
+        self.__label_axes(ax)
+        ax.locator_params(nbins=self.__plt_nbins())
+        ax.grid(False)
+        self.__orient_y(ax, y_boundary_min, y_boundary_max)
+        self.__format_y_ticks(ax, y_boundary_min, y_boundary_max)
+        return save_png(fig)
+
+    def __cv_display_scale(self):
+        """The y scale factor the editor's CV display applies; 1 if none."""
+        cv_info = self.__cv_display_info()
+        if not cv_info:
+            return 1.0
+        cv_display = cv_info.get('cv_display') or {}
+        scale = cv_display.get('yScaleFactor', 1.0) if isinstance(cv_display, dict) else 1.0
+        try:
+            return float(scale)
+        except Exception:
+            return 1.0
+
+    def __orient_x(self, ax):
         # high -> low is the NMR/IR convention; every other technique reads
         # forward. This was a twelve-flag or-chain that had to be extended by
         # hand for each new technique -- and was not, which is how DSC and
         # LC/MS came to be drawn reversed (BUG-6, BUG-7). Both read forward
         # now: the descriptor carries the orientation, so there is no chain
         # left to forget to extend.
+        x_max, x_min = self.core.boundary['x']['max'], self.core.boundary['x']['min']
         if self._technique().x_reversed:
-            plt.xlim(x_max, x_min)
+            ax.set_xlim(x_max, x_min)
         else:
-            plt.xlim(x_min, x_max)
-        y_max, y_min = np.max(y_values), np.min(y_values)
+            ax.set_xlim(x_min, x_max)
 
-        if self._technique().cyclic_voltammetry:
-            ymax_abs = max(abs(y_min), abs(y_max))
-            if ymax_abs > 0:
-                self._cv_axis_exp = int(np.floor(np.log10(ymax_abs)))
-            else:
-                self._cv_axis_exp = 0
-            self._cv_axis_base = (10.0 ** self._cv_axis_exp) if self._cv_axis_exp != 0 else 1.0
-
-        y_boundary_min, y_boundary_max = self.plot_overlays(plt, y_values)
-
-        # PLOT label
+    def __label_axes(self, ax):
         if self._technique().x_axis == 'xrd':
-            waveLength = self.core.params['waveLength']
-            label = f"X ({self.core.label['x']}), WL={waveLength['value']} {waveLength['unit']}"    # noqa: E501
-            plt.xlabel((label), fontsize=18)
+            wave_length = self.core.params['waveLength']
+            label = f"X ({self.core.label['x']}), WL={wave_length['value']} {wave_length['unit']}"
+            ax.set_xlabel(label, fontsize=18)
         else:
-            plt.xlabel(self.__x_label(), fontsize=18)
+            ax.set_xlabel(self.__x_label(), fontsize=18)
+        ax.set_ylabel(self.__y_label(), fontsize=18)
 
-        plt.ylabel(self.__y_label(), fontsize=18)
-        plt.locator_params(nbins=self.__plt_nbins())
-        plt.grid(False)
-
-
+    def __orient_y(self, ax, y_boundary_min, y_boundary_max):
         # Drawn the other way up when asked. The data is untouched, so the
         # axis ticks and the peak table still read in the units the file
         # declares -- this only changes which end of the plot is at the top.
@@ -748,45 +747,23 @@ class CurveComposer(BaseComposer):
         # a dip: DSC exo-up against exo-down, cyclic voltammetry's IUPAC
         # against Texas sign, indirect photometric HPLC.
         if getattr(self.core, 'draw_y_inverted', False):
-            plt.ylim(y_boundary_max, y_boundary_min)
+            ax.set_ylim(y_boundary_max, y_boundary_min)
         else:
-            plt.ylim(y_boundary_min, y_boundary_max)
+            ax.set_ylim(y_boundary_min, y_boundary_max)
 
-        ax = plt.gca()
+    def __format_y_ticks(self, ax, y_boundary_min, y_boundary_max):
         if self._technique().cyclic_voltammetry:
-            ymax_abs = max(abs(y_boundary_min), abs(y_boundary_max))
-            if ymax_abs > 0:
-                self._cv_axis_exp = int(np.floor(np.log10(ymax_abs)))
-            else:
-                self._cv_axis_exp = 0
-            self._cv_axis_base = (10.0 ** self._cv_axis_exp) if self._cv_axis_exp != 0 else 1.0
-
-            ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _:
-                f"{(y / self._cv_axis_base):.3g}"
-            ))
-            ax.yaxis.get_offset_text().set_visible(False)
-            if self._cv_axis_exp != 0:
-                ax.text(
-                    0.0, 1,
-                    rf"$\times 10^{{{int(self._cv_axis_exp)}}}$",
-                    transform=ax.transAxes,
-                    ha='left', va='bottom',
-                    fontsize=14,
-                    clip_on=False
-                )
+            # in a power of ten taken from the drawn range, overlays included
+            self._cv_axis_exp = power_of_ten(
+                max(abs(y_boundary_min), abs(y_boundary_max)))
+            self._cv_axis_base = (
+                (10.0 ** self._cv_axis_exp) if self._cv_axis_exp != 0 else 1.0)
+            label_in_powers_of_ten(ax, self._cv_axis_exp)
         else:
             fmt = ticker.ScalarFormatter(useMathText=True)
             fmt.set_scientific(True)
             fmt.set_powerlimits((-1, 1))
             ax.yaxis.set_major_formatter(fmt)
-                    
-        # Save
-        tf_img = tempfile.NamedTemporaryFile(suffix='.png')
-        plt.savefig(tf_img, format='png')
-        tf_img.seek(0)
-        plt.clf()
-        plt.cla()
-        return tf_img
     
 
     def __x_label(self):
@@ -820,7 +797,7 @@ class CurveComposer(BaseComposer):
         idx = int(np.argmin(np.abs(xs - x)))
         return ys[idx]
 
-    def __draw_hplc_auc_region(self, plt, xL, xU, split_xs=None):
+    def __draw_hplc_auc_region(self, ax, xL, xU, split_xs=None):
         iL, iU = get_curve_endpoint(self.core.xs, self.core.ys, xL, xU)
         cxs = self.core.xs[iL:iU]
         cys = self.core.ys[iL:iU]
@@ -830,19 +807,19 @@ class CurveComposer(BaseComposer):
         aucys = [cys[0]]
         for i in range(1, len(cys)):
             aucys.append(slope * (cxs[i] - cxs[0]) + cys[0])
-        plt.fill_between(cxs, y1=cys, y2=aucys, alpha=0.2, color='#FF0000')
+        ax.fill_between(cxs, y1=cys, y2=aucys, alpha=0.2, color='#FF0000')
         for x_split in (split_xs or []):
             if x_split <= xL or x_split >= xU:
                 continue
             baseline_y = self.__baseline_y_at(x_split, cxs[0], cys[0], cxs[-1], cys[-1])
             curve_y = self.__y_on_curve_at(x_split, cxs, cys)
             y_lo, y_hi = sorted([baseline_y, curve_y])
-            plt.plot(
+            ax.plot(
                 [x_split, x_split], [y_lo, y_hi],
                 color='#FF0000', linewidth=1.5, solid_capstyle='butt',
             )
 
-    def __draw_integrals(self, plt, refShift, refArea, y_max, h, itg_value_position_y):
+    def __draw_integrals(self, ax, refShift, refArea, y_max, h, itg_value_position_y):
         y_boundary_max = y_max
         if self.__uses_auc_drawing():
             draw_groups = group_visual_splits(self.all_itgs, ref_shift=refShift)
@@ -858,7 +835,7 @@ class CurveComposer(BaseComposer):
             xU = items[-1]['xU'] - refShift
 
             if self.__uses_auc_drawing():
-                self.__draw_hplc_auc_region(plt, xL, xU, split_xs)
+                self.__draw_hplc_auc_region(ax, xL, xU, split_xs)
                 continue
 
             ks = calc_ks(self.core.ys, y_max, h)
@@ -870,13 +847,13 @@ class CurveComposer(BaseComposer):
                 itg_xL = itg['xL'] - refShift
                 itg_xU = itg['xU'] - refShift
                 itg_area = float(itg.get('area') or 0) * refArea
-                plt.plot([itg_xL, itg_xU], [itg_value_position_y, itg_value_position_y], color='#228B22')
-                plt.plot([itg_xL, itg_xL], [itg_value_position_y + h * 0.01, itg_value_position_y - h * 0.01], color='#228B22')   # noqa: E501
-                plt.plot([itg_xU, itg_xU], [itg_value_position_y + h * 0.01, itg_value_position_y - h * 0.01], color='#228B22')   # noqa: E501
-                plt.text((itg_xL + itg_xU) / 2, itg_value_position_y - h * 0.01, f'{itg_area:0.2f}', color='#228B22', rotation_mode='anchor', size=7, rotation=90., **self.__integral_anchor())   # noqa: E501
+                ax.plot([itg_xL, itg_xU], [itg_value_position_y, itg_value_position_y], color='#228B22')
+                ax.plot([itg_xL, itg_xL], [itg_value_position_y + h * 0.01, itg_value_position_y - h * 0.01], color='#228B22')   # noqa: E501
+                ax.plot([itg_xU, itg_xU], [itg_value_position_y + h * 0.01, itg_value_position_y - h * 0.01], color='#228B22')   # noqa: E501
+                ax.text((itg_xL + itg_xU) / 2, itg_value_position_y - h * 0.01, f'{itg_area:0.2f}', color='#228B22', rotation_mode='anchor', size=7, rotation=90., **self.__integral_anchor())   # noqa: E501
 
             cys = (ks[iL:iU] - ref) * 1.5 + h * 0.15
-            plt.plot(cxs, cys, color='#228B22')
+            ax.plot(cxs, cys, color='#228B22')
             try:
                 cys_max = np.max(cys)
                 y_boundary_max = max(y_boundary_max, cys_max + h * 0.1)
@@ -886,15 +863,13 @@ class CurveComposer(BaseComposer):
         return y_boundary_max
         
 
-    def __draw_peaks(self, plt, x_peaks, y_peaks, h, w, y_boundary_max, adjust_xlim=True):
+    def __draw_peaks(self, ax, x_peaks, y_peaks, h, w, y_boundary_max, adjust_xlim=True):
         if not self._technique().peak_annotation or len(x_peaks) == 0:
             return y_boundary_max
 
         params = self.core.params
         if params['ref_name'] is None or params['peaks_str'] is None or params['peaks_str'] == '':
             return y_boundary_max
-
-        ax = plt.gca()
         differences = np.diff(x_peaks)
         grouping_threshold = np.mean(differences)
         groups_x = []
@@ -977,7 +952,7 @@ class CurveComposer(BaseComposer):
             x_boundary_min = min(x_boundary_min, -0.2)
             x_boundary_max = max(x_boundary_max, 9.0)
         if adjust_xlim:
-            plt.xlim(
+            ax.set_xlim(
                 x_boundary_max,
                 x_boundary_min,
             )
@@ -986,7 +961,7 @@ class CurveComposer(BaseComposer):
         return y_boundary_max
 
 
-    def __generate_info_box(self, plotlib):
+    def __generate_info_box(self, ax):
         if not self._technique().info_box:
             return
         core_dic = self.core.dic
@@ -1016,7 +991,6 @@ class CurveComposer(BaseComposer):
 
         info_str = '\n'.join(result)
         props = dict(boxstyle='round', facecolor='wheat', alpha=0.5)
-        ax = plotlib.gca()
         ax.text(0.05, 0.95, info_str, fontsize=14, verticalalignment='top', bbox=props, transform=ax.transAxes)
 
 

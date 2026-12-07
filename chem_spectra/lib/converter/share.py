@@ -64,7 +64,7 @@ def _is_placeholder_solvent_name(solvent_name):
     return solvent_name.strip().upper() in ['', '- - -', 'AUTO-OFFSET']
 
 
-def _solvent_config(ncl, solvent_name):
+def _solvent_config(ncl, solvent_name):  # noqa: C901
     """(name, reference value, search windows) for a known solvent, or None.
 
     One window per solvent signal the editor offers as a reference in
@@ -232,7 +232,7 @@ def parse_params(params):
         axes = axesUnitsDic.get('axes', [{'xUnit': '', 'yUnit': ''}])
         try:
             axesUnits = axes[jcamp_idx]
-        except:
+        except (IndexError, TypeError):
             pass
 
     cyclicvolta = params.get('cyclic_volta')
@@ -272,7 +272,7 @@ def parse_params(params):
     try:
         if select_x and float(select_x) != 0.0 and ref_name != '- - -':
             delta = float(ref_value) - float(select_x)
-    except:  # noqa
+    except (TypeError, ValueError):
         pass
 
     return {

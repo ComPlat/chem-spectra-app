@@ -90,7 +90,7 @@ def avasoft_file(tmp_path):
         '##YFACTOR= 1.0\n',
         '##XYPOINTS= (XY..XY)\n',
     ]
-    body += [f' {x:.2f},{y:.5f}\n' for x, y in zip(xs, ys)]
+    body += [f' {x:.2f},{y:.5f}\n' for x, y in zip(xs, ys, strict=True)]
     body.append('##END=\n')
     target = tmp_path / 'avasoft.dx'
     target.write_text(''.join(body))

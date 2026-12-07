@@ -4,7 +4,8 @@ Peaks, integrals, multiplets and cyclic voltammetry max/min pairs are drawn
 by `CurveComposer.plot_overlays`, for that spectrum alone and without
 narrowing the x range the other curves share. These tests spy on that call
 (per-file images call it too, with `adjust_xlim=True`, so only the overlay's
-calls are kept) and on the axes at the moment the image is saved.
+calls are kept) and read the axes of the combined image's figure, the last
+one saved.
 """
 
 import io
@@ -14,8 +15,6 @@ import zipfile
 import pytest
 from werkzeug.datastructures import FileStorage
 
-import chem_spectra.lib.converter.bagit.base as bagit_module
-import chem_spectra.model.transformer as transformer_module
 from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.lib.composer.curve import CurveComposer
 from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
@@ -47,7 +46,7 @@ def overlays(monkeypatch):
     calls = []
     real = CurveComposer.plot_overlays
 
-    def spy(self, plt, y_values=None, adjust_xlim=True):
+    def spy(self, ax, y_values=None, adjust_xlim=True):
         if not adjust_xlim:
             calls.append({
                 'core': self.core,
@@ -56,30 +55,21 @@ def overlays(monkeypatch):
                 'list_max_min_peaks': self.core.params.get('list_max_min_peaks'),
                 'cv_density_scale': self._cv_density_scale,
             })
-        return real(self, plt, y_values, adjust_xlim)
+        return real(self, ax, y_values, adjust_xlim)
 
     monkeypatch.setattr(CurveComposer, 'plot_overlays', spy)
     return calls
 
 
-@pytest.fixture
-def saved_axes(monkeypatch):
-    captured = {}
-    real_savefig = transformer_module.plt.savefig
-
-    def spy(*args, **kwargs):
-        ax = transformer_module.plt.gca()
-        captured['xlim'], captured['ylim'] = ax.get_xlim(), ax.get_ylim()
-        return real_savefig(*args, **kwargs)
-
-    monkeypatch.setattr(transformer_module.plt, 'savefig', spy)
-    return captured
+def _combined_axes(saved_figures):
+    """The combined image's axes: it is saved after every per-file image."""
+    return saved_figures[-1].axes[0]
 
 
 def _combine(bodies, names, params=None, extras=None):
     files = [
         FileContainer(FileStorage(io.BytesIO(body), filename=name))
-        for body, name in zip(bodies, names)
+        for body, name in zip(bodies, names, strict=True)
     ]
     model = TransformerModel(None, params={'ext': 'dx', **(params or {})},
                              multiple_files=files)
@@ -120,35 +110,35 @@ def test_an_index_naming_no_file_still_combines(overlays, jcamp_idx):
     assert len(overlays) == (1 if jcamp_idx == 'x' else 0)
 
 
-def test_an_nmr_overlay_reads_high_to_low(overlays, saved_axes):
+def test_an_nmr_overlay_reads_high_to_low(overlays, saved_figures):
     _combine([_read(H1), _read(H1)], ['a.dx', 'b.dx']).close()
-    left, right = saved_axes['xlim']
+    left, right = _combined_axes(saved_figures).get_xlim()
     assert left > right
 
 
-def test_an_overlay_with_a_forward_curve_reads_low_to_high(overlays, saved_axes):
+def test_an_overlay_with_a_forward_curve_reads_low_to_high(overlays, saved_figures):
     _combine([_read(H1), _read(CHROMATOGRAM)], ['a.dx', 'b.jdx']).close()
-    left, right = saved_axes['xlim']
+    left, right = _combined_axes(saved_figures).get_xlim()
     assert left < right
 
 
-def test_the_overlay_does_not_narrow_the_shared_x_range(overlays, saved_axes):
+def test_the_overlay_does_not_narrow_the_shared_x_range(overlays, saved_figures):
     """Peak labels on a 1H spectrum pin its view to -0.2..9 ppm; the 13C
     curve beside it runs to 200."""
     _combine([_read(H1), _read(C13)], ['a.dx', 'b.dx'],
              {'jcamp_idx': 0, 'peaks_str': '1.1,1.112#2.2,2.224',
               'ref_name': 'DMSO-d6 (quin)', 'ref_value': '2.5'}).close()
     assert len(overlays) == 1
-    assert max(saved_axes['xlim']) > 150
+    assert max(_combined_axes(saved_figures).get_xlim()) > 150
 
 
 def test_a_mixed_overlay_draws_its_inverted_active_spectrum_upright(
-        overlays, saved_axes):
+        overlays, saved_figures):
     """The axis stays upright when the curves disagree, so the active
     spectrum's markers and labels must not point as if it were flipped."""
     nmr = _read(SINGLE_BLOCK_NMR)
     _combine([_inverted(nmr), nmr], ['a.jdx', 'b.jdx'], {'jcamp_idx': 0}).close()
-    low, high = saved_axes['ylim']
+    low, high = _combined_axes(saved_figures).get_ylim()
     assert low < high
     assert [call['draw_y_inverted'] for call in overlays] == [False]
     # and the converter is left as the file declared it
@@ -156,10 +146,10 @@ def test_a_mixed_overlay_draws_its_inverted_active_spectrum_upright(
 
 
 def test_an_inverted_overlay_draws_its_active_spectrum_inverted(
-        overlays, saved_axes):
+        overlays, saved_figures):
     inverted = _inverted(_read(SINGLE_BLOCK_NMR))
     _combine([inverted, inverted], ['a.jdx', 'b.jdx'], {'jcamp_idx': 1}).close()
-    top, bottom = saved_axes['ylim']
+    top, bottom = _combined_axes(saved_figures).get_ylim()
     assert top > bottom
     assert [call['draw_y_inverted'] for call in overlays] == [True]
 
@@ -204,17 +194,9 @@ def test_the_bagit_overlay_goes_on_the_member_at_jcamp_idx(tmp_path, overlays):
 
 
 def test_a_mixed_bagit_overlay_restores_the_member_it_drew(
-        tmp_path, overlays, monkeypatch):
-    captured = {}
-    real_savefig = bagit_module.plt.savefig
-
-    def spy(*args, **kwargs):
-        captured['ylim'] = bagit_module.plt.gca().get_ylim()
-        return real_savefig(*args, **kwargs)
-
-    monkeypatch.setattr(bagit_module.plt, 'savefig', spy)
+        tmp_path, overlays, saved_figures):
     converter = _bagit(tmp_path, {'jcamp_idx': 0}, invert=('table_01.jdx',))
-    low, high = captured['ylim']
+    low, high = _combined_axes(saved_figures).get_ylim()
     assert low < high
     assert [call['draw_y_inverted'] for call in overlays] == [False]
     # the composer is kept on the converter; it must not keep the override

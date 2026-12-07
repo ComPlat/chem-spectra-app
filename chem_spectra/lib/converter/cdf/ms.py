@@ -73,7 +73,7 @@ class CdfMSConverter:
         # scan_index holds each scan's first point; the last scan runs to the
         # end of the data. Pairing consecutive starts alone dropped it.
         ends = list(idxs[1:]) + [len(xs)]
-        for head, tail in zip(idxs, ends):
+        for head, tail in zip(idxs, ends, strict=True):
             dxs, dys = xs[head:tail].data, ys[head:tail].data
             ds = np.array([dxs, dys])
             ds = np.transpose(ds)
@@ -87,7 +87,7 @@ class CdfMSConverter:
 
     def __set_datatables(self):
         dts = []
-        for idx, spc in enumerate(self.spectra):
+        for spc in self.spectra:
             xs = spc[:, 0]
             ys = spc[:, 1]
             pts = xs.shape[0]

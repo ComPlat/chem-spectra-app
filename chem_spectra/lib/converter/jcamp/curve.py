@@ -919,22 +919,21 @@ class JcampCurveConverter:
         if (self.data_format and self.data_format == '(XY..XY)'):
             return factor
 
-        try:
-            factor = {
-                'x': to_float(self.dic['XFACTOR'][0]),
-                'y': to_float(self.dic['YFACTOR'][0]),
-            }
-        except (KeyError, IndexError, TypeError, ValueError):
+        def read(record, position):
+            # Each axis on its own: its XFACTOR / YFACTOR record, else its
+            # place in a combined FACTOR record, else 1. Read as a pair, a
+            # missing YFACTOR also threw away a readable XFACTOR.
             try:
-                factor_line = self.dic['FACTOR']
-                real_factor = factor_line[0].split(",")
-                factor = {
-                    'x': to_float(real_factor[0]),
-                    'y': to_float(real_factor[1]),
-                }
-            except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+                return to_float(self.dic[record][0])
+            except (KeyError, IndexError, TypeError, ValueError):
                 pass
-        
+            try:
+                return to_float(self.dic['FACTOR'][0].split(',')[position])
+            except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+                return 1.0
+
+        factor = {'x': read('XFACTOR', 0), 'y': read('YFACTOR', 1)}
+
         if factor['y'] == 1.0 and not isinstance(self.base.data, dict):
             factor['y'] = self.data.max() / 1000000.0
 

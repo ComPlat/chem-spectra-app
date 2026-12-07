@@ -15,7 +15,6 @@ from werkzeug.datastructures import FileStorage
 
 from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.model.transformer import TransformerModel
-import chem_spectra.lib.composer.curve as curve_module
 
 source_zip = './tests/fixtures/source/bruker/1H.zip'
 source_molfile = './tests/fixtures/source/molfile/svs813f1_B.mol'
@@ -33,24 +32,10 @@ def fid_composer():
     return composers[0] if isinstance(composers, list) else composers
 
 
-def _render_labels(composer):
-    drawn = {}
-    real_xlabel, real_ylabel = curve_module.plt.xlabel, curve_module.plt.ylabel
-
-    def spy_xlabel(text, **kwargs):
-        drawn['x'] = text
-        return real_xlabel(text, **kwargs)
-
-    def spy_ylabel(text, **kwargs):
-        drawn['y'] = text
-        return real_ylabel(text, **kwargs)
-
-    curve_module.plt.xlabel, curve_module.plt.ylabel = spy_xlabel, spy_ylabel
-    try:
-        composer.tf_img().close()
-    finally:
-        curve_module.plt.xlabel, curve_module.plt.ylabel = real_xlabel, real_ylabel
-    return drawn
+def _render_labels(composer, saved_figures):
+    composer.tf_img().close()
+    ax = saved_figures[-1].axes[0]
+    return {'x': ax.get_xlabel(), 'y': ax.get_ylabel()}
 
 
 def test_fid_core_carries_the_nmr_descriptor(fid_composer):
@@ -65,13 +50,13 @@ def test_fid_core_carries_the_nmr_descriptor(fid_composer):
     assert fid_composer.core.technique.key == 'NMR'
 
 
-def test_fid_renders_with_nmr_axis_labels(fid_composer):
+def test_fid_renders_with_nmr_axis_labels(fid_composer, saved_figures):
     """A FID gets the NMR labels.
 
     These are the values the pre-refactor code produced. A generic-curve
     fallback would give 'X (PPM)' / 'Y (ARBITRARY)' instead.
     """
-    drawn = _render_labels(fid_composer)
+    drawn = _render_labels(fid_composer, saved_figures)
     assert drawn['x'] == 'Chemical shift (ppm)'
     assert drawn['y'] == 'Intensity (arbitrary)'
 

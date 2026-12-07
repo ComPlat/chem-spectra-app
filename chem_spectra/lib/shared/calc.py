@@ -60,7 +60,7 @@ def to_float(target):
     try:
         target = target.replace(',', '.')
         return float(target)
-    except:
+    except AttributeError:  # not a string: no decimal comma to replace
         return float(target)
 
 

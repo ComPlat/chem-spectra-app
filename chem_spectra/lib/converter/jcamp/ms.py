@@ -81,7 +81,7 @@ class JcampMSConverter:
 
     def __set_datatables(self):
         dts = []
-        for idx, spc in enumerate(self.spectra):
+        for spc in self.spectra:
             xs = spc[:, 0]
             ys = spc[:, 1]
             pts = xs.shape[0]

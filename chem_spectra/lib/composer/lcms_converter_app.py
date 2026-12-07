@@ -263,7 +263,7 @@ class LCMSConverterAppComposer:
             self._image = None
             return
 
-    def tf_jcamp(self):
+    def tf_jcamp(self):  # noqa: C901
         if not self.data:
             return None
         
