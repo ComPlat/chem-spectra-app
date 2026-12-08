@@ -56,7 +56,7 @@ def cv_state_of(*sources):
     if isinstance(state, str):
         try:
             state = json.loads(state)
-        except Exception:
+        except ValueError:
             state = {}
     return state
 
@@ -67,11 +67,11 @@ def cv_scale_of(cv_state):
     if isinstance(cv_display, str):
         try:
             cv_display = json.loads(cv_display)
-        except Exception:
+        except ValueError:
             cv_display = {}
     try:
         return float(cv_display.get('yScaleFactor', 1.0))
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         return 1.0
 
 
@@ -141,7 +141,7 @@ def _draw_active(ax, composer, y_values, inverted):
     # would otherwise point into its peaks. Restored after, since a caller
     # may keep the composer.
     core = composer.core
-    was_inverted = getattr(core, 'draw_y_inverted', False)
+    was_inverted = core.draw_y_inverted
     if not all(inverted):
         core.draw_y_inverted = False
     try:
@@ -151,6 +151,8 @@ def _draw_active(ax, composer, y_values, inverted):
         ymin, ymax = ax.get_ylim()
         ax.set_ylim(min(ymin, y_boundary_min), max(ymax, y_boundary_max))
     except Exception:
+        # Broad on purpose: the active spectrum's markers are drawn on top of
+        # an overlay that is complete without them.
         logger.exception('failed to draw the active spectrum\'s overlays')
     finally:
         core.draw_y_inverted = was_inverted

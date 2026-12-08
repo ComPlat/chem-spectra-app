@@ -141,7 +141,7 @@ class JcampBaseConverter:
         # Before the file is read at all: the guard works on the header as
         # text, and a real multi-dimensional dataset is large enough that
         # parsing it to refuse it is wasted.
-        self.__refuse_multi_dimensional(path)
+        self._refuse_multi_dimensional(path)
         self.jcamp = read_jcamp(path)
         # Flat only for the original-metadata dump, which is specified to write
         # every LDR in the file back out. Nothing that makes a decision should
@@ -151,15 +151,15 @@ class JcampBaseConverter:
         # the request. An absent header is no more exceptional than an
         # unrecognised one, so it takes the same path.
         self.datatypes = [b.datatype for b in self.jcamp if b.datatype]
-        self.target = self.__select_target()
+        self.target = self._select_target()
         self.data = self.target.data if self.target else None
-        self.datatype = self.__set_datatype()
-        self.dataclass = self.__set_dataclass()
-        self.data_format = self.__set_dataformat()
+        self.datatype = self._set_datatype()
+        self.dataclass = self._set_dataclass()
+        self.data_format = self._set_dataformat()
         self.title = self.dic.get('TITLE', [''])[0]
-        self.typ = self.__typ()
+        self.typ = self._typ()
         self.fname = self.params.get('fname')
-        self.__refuse_transmittance_where_it_cannot_run()
+        self._refuse_transmittance_where_it_cannot_run()
         if not self.typ:
             # a caller-supplied data_type_mapping REPLACES the built-in one,
             # so pointing at data_type.json would be useless advice there
@@ -173,13 +173,13 @@ class JcampBaseConverter:
                 self.datatypes, self.fname, source,
             )
         self.technique = technique_for(self.typ)
-        self.ncl = self.__ncl()
-        self.simu_peaks = self.__read_simu_peaks()
+        self.ncl = self._ncl()
+        self.simu_peaks = self._read_simu_peaks()
         self.solv_peaks = []
-        self.__read_solvent()
-        self.__read_user_data_type_mapping()
+        self._read_solvent()
+        self._read_user_data_type_mapping()
 
-    def __select_target(self):
+    def _select_target(self):
         """The block holding the primary measurement.
 
         #291's rule -- the first RECOGNISED datatype in the file's own order --
@@ -196,7 +196,7 @@ class JcampBaseConverter:
             return None
         recognised = {
             value.upper()
-            for values in self.__data_type_mappings().values()
+            for values in self._data_type_mappings().values()
             for value in values
         }
         target = self.jcamp.first_matching(lambda b: b.datatype in recognised)
@@ -214,7 +214,7 @@ class JcampBaseConverter:
             lambda b: b.data is not None
             and not self._is_auxiliary_datatype(b.datatype))
 
-    def __refuse_transmittance_where_it_cannot_run(self):
+    def _refuse_transmittance_where_it_cannot_run(self):
         """`transmittance` is an instruction, so it is honoured or refused.
 
         Every technique that reaches JcampCurveConverter answers it, with
@@ -235,7 +235,7 @@ class JcampBaseConverter:
         )
     
     @staticmethod
-    def __refuse_multi_dimensional(path):
+    def _refuse_multi_dimensional(path):
         """A 2D dataset is not a curve, and this app has nowhere to put one.
 
         Read one row of it and you get a 1D spectrum with the acquisition
@@ -253,20 +253,20 @@ class JcampBaseConverter:
         """
         refuse_if_multi_dimensional(read_header(path))
 
-    def __read_user_data_type_mapping(self):
+    def _read_user_data_type_mapping(self):
         user_dt_mapping = self.params.get('user_data_type_mapping')
         if user_dt_mapping == '' or user_dt_mapping is None:
             return ''
         else:
             return json.loads(user_dt_mapping)['datatypes']
 
-    def __data_type_mappings(self):
+    def _data_type_mappings(self):
         if self.params.get('user_data_type_mapping'):
-            return self.__read_user_data_type_mapping()
+            return self._read_user_data_type_mapping()
         with open(data_type_json) as mapping_file:
             return json.load(mapping_file)['datatypes']
 
-    def __set_datatype(self):
+    def _set_datatype(self):
         dts = self.datatypes
         dt_dict = {
             'NMR': 'NMR SPECTRUM',
@@ -277,7 +277,7 @@ class JcampBaseConverter:
             'UVVIS': 'UV/VIS SPECTRUM',
         }
 
-        data_type_mappings = self.__data_type_mappings()
+        data_type_mappings = self._data_type_mappings()
 
         # The file's own block order decides, not the order data_type.json
         # happens to list its keys in. The first recognised ##DATA TYPE= is
@@ -295,7 +295,7 @@ class JcampBaseConverter:
         # generic curve either way; what is lost is the ability to reclassify
         # it later, which is exactly what happens when an under-specified
         # technique is added to data_type.json after the fact.
-        return self.__unrecognised_datatype()
+        return self._unrecognised_datatype()
 
     # Blocks that JCAMP uses structurally, or that carry a derived table
     # rather than a measurement. None of them names the technique.
@@ -318,14 +318,14 @@ class JcampBaseConverter:
         return (squashed in cls.AUXILIARY_DATATYPES
                 or squashed.endswith(cls.AUXILIARY_SUFFIXES))
 
-    def __unrecognised_datatype(self):
+    def _unrecognised_datatype(self):
         for dt in self.datatypes:
             if self._is_auxiliary_datatype(dt):
                 continue
             return dt
         return ''
 
-    def __typ(self):
+    def _typ(self):
         return self.typ_of(self.datatype)
 
     def typ_of(self, datatype):
@@ -339,7 +339,7 @@ class JcampBaseConverter:
         """
         if not datatype:
             return ''
-        for key, values in self.__data_type_mappings().items():
+        for key, values in self._data_type_mappings().items():
             if datatype.upper() in (value.upper() for value in values):
                 return key
         return ''
@@ -353,7 +353,7 @@ class JcampBaseConverter:
     def non_nmr(self):
         return self.technique.key != 'NMR'
 
-    def __set_dataclass(self):
+    def _set_dataclass(self):
         """The target block's own ##DATA CLASS=.
 
         This used to scan every block's dataclass and answer `XYDATA_OLD` for
@@ -363,7 +363,7 @@ class JcampBaseConverter:
         """
         return self.target.dataclass if self.target else ''
 
-    def __set_dataformat(self):
+    def _set_dataformat(self):
         """The format line of the block's own data LDR, e.g. `(XY..XY)`.
 
         Read from the block rather than from the merged dict, so a file whose
@@ -377,7 +377,7 @@ class JcampBaseConverter:
                     return value.split('\n')[0].strip()
         return '(X++(Y..Y))'
 
-    def __ncl(self):
+    def _ncl(self):
         try:
             ncls = self.dic['.OBSERVENUCLEUS']
             if '^1H' in ncls:
@@ -396,13 +396,13 @@ class JcampBaseConverter:
             pass
         return ''
 
-    def __read_simu_peaks(self):
+    def _read_simu_peaks(self):
         target = self.dic.get('$CSSIMULATIONPEAKS', [])
         if target:
             target = [float(t) for t in target[0].split('\n')]
             return sorted(target)
         return []
 
-    def __read_solvent(self):
+    def _read_solvent(self):
         parse_solvent(self)
 

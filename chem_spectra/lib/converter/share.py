@@ -1,5 +1,6 @@
 import json
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,28 @@ def _as_bool(value):
     return bool(value)
 
 
+def _json_param(params, key, default=None, require_object=False):
+    """A request field that carries JSON, or `default` when it is not sent.
+
+    `undefined` counts as not sent, as for `_as_tristate`: it is what JS
+    FormData makes of a missing value. Anything else that is not JSON -- or
+    not an object, where the reader calls `.get` on it -- is refused with the
+    field's name, instead of the 500 a bare `json.loads` gave.
+    """
+    raw = params.get(key)
+    if not raw or (isinstance(raw, str) and raw.strip() == 'undefined'):
+        return default
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError) as err:
+        raise UnconvertibleSpectrum(f'{key} is not valid JSON: {err}') from err
+    if require_object and value is not None and not isinstance(value, dict):
+        raise UnconvertibleSpectrum(
+            f'{key} must be a JSON object, not {type(value).__name__}'
+        )
+    return value
+
+
 def _as_tristate(value, name):
     """True, False, or None for "not given".
 
@@ -64,83 +87,50 @@ def _is_placeholder_solvent_name(solvent_name):
     return solvent_name.strip().upper() in ['', '- - -', 'AUTO-OFFSET']
 
 
-def _solvent_config(ncl, solvent_name):  # noqa: C901
-    """(name, reference value, search windows) for a known solvent, or None.
+def _window(peak, delta):
+    """The search window `delta` either side of `peak`."""
+    return (peak - delta, peak + delta)
 
-    One window per solvent signal the editor offers as a reference in
-    `react-spectra-editor`'s `list_shift.js`, whose names and values these
-    follow: acetone-d6 and acetonitrile-d3 each show two carbons in 13C.
-    """
+
+# One row per solvent the editor offers as a reference in
+# `react-spectra-editor`'s `list_shift.js`, whose names and values these
+# follow: acetone-d6 and acetonitrile-d3 each show two carbons in 13C.
+# (name fragments, name, reference value, search windows); the first row
+# whose fragment the solvent name holds wins, so order matters.
+_SOLVENTS = {
+    '13C': (
+        (('acetone',), 'Acetone-d6 (sep)', 29.84, ((27.0, 33.0), (203.7, 209.7))),
+        (('dmso',), 'DMSO-d6', 39.52, (_window(39.52, 3),)),
+        (('methanol-d4', 'meod'), 'Methanol-d4 (sep)', 49.00, (_window(49.00, 5),)),
+        (('dichloromethane-d2',), 'Dichloromethane-d2 (quin)', 53.84, (_window(53.84, 3),)),
+        (('acetonitrile-d3',), 'Acetonitrile-d3 (sep)', 1.32,
+         (_window(1.32, 3), _window(118.26, 3))),
+        (('benzene',), 'Benzene (t)', 128.06, (_window(128.06, 3),)),
+        (('chloroform-d', 'cdcl3'), 'Chloroform-d (t)', 77.16, (_window(77.16, 3),)),
+    ),
+    '1H': (
+        (('acetonitrile',), 'Acetonitrile-d3 (quin)', 1.94, (_window(1.94, 0.05),)),
+        (('acetone',), 'Acetone-d6 (quin)', 2.05, (_window(2.05, 0.05),)),
+        (('benzene',), 'Benzene (s)', 7.16, (_window(7.16, 0.01),)),
+        (('deuterium', 'd2o'), 'D2O (s)', 4.79, (_window(4.79, 0.01),)),
+        (('dichloromethane',), 'Dichloromethane-d2 (t)', 5.32, (_window(5.32, 0.01),)),
+        (('dmso',), 'DMSO-d6 (quin)', 2.50, (_window(2.50, 0.02),)),
+        (('methanol-d4', 'meod'), 'Methanol-d4 (quin)', 3.31,
+         (_window(3.31, 0.02), _window(4.87, 0.05))),
+        (('chloroform-d', 'cdcl3'), 'Chloroform-d (s)', 7.26, (_window(7.26, 0.01),)),
+    ),
+}
+
+
+def _solvent_config(ncl, solvent_name):
+    """(name, reference value, search windows) for a known solvent, or None."""
     if _is_placeholder_solvent_name(solvent_name):
         return None
 
     solvent_name = solvent_name.lower()
-
-    if ncl == '13C':
-        if 'acetone' in solvent_name:
-            return ('Acetone-d6 (sep)', '29.84', [(27.0, 33.0), (203.7, 209.7)])
-        if 'dmso' in solvent_name:
-            peak = 39.52
-            delta = 3
-            return ('DMSO-d6', str(peak), [(peak - delta, peak + delta)])
-        if 'methanol-d4' in solvent_name or 'meod' in solvent_name:
-            peak = 49.00
-            delta = 5
-            return ('Methanol-d4 (sep)', str(peak), [(peak - delta, peak + delta)])
-        if 'dichloromethane-d2' in solvent_name:
-            peak = 53.84
-            delta = 3
-            return ('Dichloromethane-d2 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'acetonitrile-d3' in solvent_name:
-            peak = 1.32
-            nitrile = 118.26
-            delta = 3
-            return ('Acetonitrile-d3 (sep)', str(peak), [
-                (peak - delta, peak + delta), (nitrile - delta, nitrile + delta)])
-        if 'benzene' in solvent_name:
-            peak = 128.06
-            delta = 3
-            return ('Benzene (t)', str(peak), [(peak - delta, peak + delta)])
-        if 'chloroform-d' in solvent_name or 'cdcl3' in solvent_name:
-            peak = 77.16
-            delta = 3
-            return ('Chloroform-d (t)', str(peak), [(peak - delta, peak + delta)])
-
-    if ncl == '1H':
-        if 'acetonitrile' in solvent_name:
-            peak = 1.94
-            delta = 0.05
-            return ('Acetonitrile-d3 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'acetone' in solvent_name:
-            peak = 2.05
-            delta = 0.05
-            return ('Acetone-d6 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'benzene' in solvent_name:
-            peak = 7.16
-            delta = 0.01
-            return ('Benzene (s)', str(peak), [(peak - delta, peak + delta)])
-        if 'deuterium' in solvent_name or 'd2o' in solvent_name:
-            peak = 4.79
-            delta = 0.01
-            return ('D2O (s)', str(peak), [(peak - delta, peak + delta)])
-        if 'dichloromethane' in solvent_name:
-            peak = 5.32
-            delta = 0.01
-            return ('Dichloromethane-d2 (t)', str(peak), [(peak - delta, peak + delta)])
-        if 'dmso' in solvent_name:
-            peak = 2.50
-            delta = 0.02
-            return ('DMSO-d6 (quin)', str(peak), [(peak - delta, peak + delta)])
-        if 'methanol-d4' in solvent_name or 'meod' in solvent_name:
-            peak = 3.31
-            hydroxyl = 4.87
-            return ('Methanol-d4 (quin)', str(peak), [
-                (peak - 0.02, peak + 0.02), (hydroxyl - 0.05, hydroxyl + 0.05)])
-        if 'chloroform-d' in solvent_name or 'cdcl3' in solvent_name:
-            peak = 7.26
-            delta = 0.01
-            return ('Chloroform-d (s)', str(peak), [(peak - delta, peak + delta)])
-
+    for fragments, name, peak, windows in _SOLVENTS.get(ncl, ()):
+        if any(fragment in solvent_name for fragment in fragments):
+            return (name, str(peak), list(windows))
     return None
 
 
@@ -165,12 +155,139 @@ def _apply_solvent_config(base, config, overwrite_meta=False):
     return True
 
 
+class Params(dict):
+    """What `parse_params` reads from a request: one key per setting.
+
+    A dict, so every existing reader -- `params['ext']`, `params.get(...)`,
+    `'ext' in params`, `isinstance(params, dict)` -- behaves as it did, with
+    a typed read-only property per key for readers that move to
+    `params.ext`. A property reads the key, so a key the empty-request
+    defaults leave out (`ext`, `user_data_type_mapping`) raises KeyError,
+    exactly as indexing it does.
+
+    Read-only: a change is a new Params (`Params({**params, key: value})`),
+    so a setting one reader adjusts cannot leak into another's.
+    """
+
+    def _read_only(self, *args, **kwargs):
+        raise TypeError('Params is read-only; build a new one instead')
+
+    __setitem__ = __delitem__ = __ior__ = _read_only
+    # `clear` is a setting here: its property already stands in for dict.clear
+    update = pop = popitem = setdefault = _read_only
+
+    @property
+    def select_x(self) -> Any:
+        return self['select_x']
+
+    @property
+    def ref_name(self) -> str | None:
+        return self['ref_name']
+
+    @property
+    def ref_value(self) -> Any:
+        return self['ref_value']
+
+    @property
+    def peaks_str(self) -> str | None:
+        return self['peaks_str']
+
+    @property
+    def delta(self) -> float:
+        return self['delta']
+
+    @property
+    def mass(self) -> Any:
+        return self['mass']
+
+    @property
+    def scan(self) -> Any:
+        return self['scan']
+
+    @property
+    def thres(self) -> Any:
+        return self['thres']
+
+    @property
+    def clear(self) -> Any:
+        return self['clear']
+
+    @property
+    def integration(self) -> dict:
+        return self['integration']
+
+    @property
+    def multiplicity(self) -> dict:
+        return self['multiplicity']
+
+    @property
+    def ext(self) -> str:
+        return self['ext']
+
+    @property
+    def fname(self) -> str:
+        return self['fname']
+
+    @property
+    def wave_length(self) -> dict:
+        return self['waveLength']
+
+    @property
+    def list_max_min_peaks(self) -> Any:
+        return self['list_max_min_peaks']
+
+    @property
+    def cyclicvolta(self) -> dict | None:
+        return self['cyclicvolta']
+
+    @property
+    def jcamp_idx(self) -> int:
+        return self['jcamp_idx']
+
+    @property
+    def axes_units(self) -> dict | None:
+        return self['axesUnits']
+
+    @property
+    def user_data_type_mapping(self) -> Any:
+        return self['user_data_type_mapping']
+
+    @property
+    def detector(self) -> dict | None:
+        return self['detector']
+
+    @property
+    def dsc_meta_data(self) -> dict | None:
+        return self['dsc_meta_data']
+
+    @property
+    def lcms_uvvis_wavelength(self) -> Any:
+        return self['lcms_uvvis_wavelength']
+
+    @property
+    def lcms_mz_page(self) -> Any:
+        return self['lcms_mz_page']
+
+    @property
+    def lcms_mz_page_data(self) -> Any:
+        return self['lcms_mz_page_data']
+
+    @property
+    def transmittance(self) -> bool:
+        return self['transmittance']
+
+    @property
+    def invert_y(self) -> bool | None:
+        return self['invert_y']
+
+
+
 def parse_params(params):
     default_itg = {'stack': [], 'refArea': 1, 'refFactor': 1, 'shift': 0}
     default_mpy = {'stack': [], 'smExtext': False, 'shift': 0}
     default_wavelength = {'name': 'CuKalpha', 'value': 0.15406, 'label': 'Cu K-alpha', 'unit': 'nm'}
     if not params:
-        return {
+        return Params({
             'select_x': None,
             'ref_name': None,
             'ref_value': None,
@@ -195,7 +312,7 @@ def parse_params(params):
             'lcms_mz_page_data': None,
             'transmittance': False,
             'invert_y': None,
-        }
+        })
 
     select_x = params.get('select_x', None)
     ref_name = params.get('ref_name', None)
@@ -208,25 +325,21 @@ def parse_params(params):
     thres = params.get('thres', None)
     clear = params.get('clear', False)
     clear = clear if clear else False
-    integration = params.get('integration')
-    integration = json.loads(integration) if integration else default_itg
-    multiplicity = params.get('multiplicity')
-    multiplicity = json.loads(multiplicity) if multiplicity else default_mpy
+    integration = _json_param(params, 'integration', default_itg, require_object=True)
+    multiplicity = _json_param(params, 'multiplicity', default_mpy, require_object=True)
     ext = params.get('ext', '')
     ext = ext if ext else ''
     fname = params.get('fname', '').split('.')
     fname = fname[:-2] if (len(fname) > 2 and (fname[-2] in ['edit', 'peak'])) else fname[:-1]
     fname = '.'.join(fname)
-    waveLength = params.get('waveLength')
-    waveLength = json.loads(waveLength) if waveLength else default_wavelength
+    waveLength = _json_param(params, 'waveLength', default_wavelength)
 
     jcamp_idx = params.get('jcamp_idx', 0)
     try:
         jcamp_idx = int(jcamp_idx) if jcamp_idx else 0
     except (TypeError, ValueError):
         jcamp_idx = 0
-    axesUnitsJson = params.get('axesUnits')
-    axesUnitsDic = json.loads(axesUnitsJson) if axesUnitsJson else None
+    axesUnitsDic = _json_param(params, 'axesUnits')
     axesUnits = None
     if axesUnitsDic != None and 'axes' in axesUnitsDic:
         axes = axesUnitsDic.get('axes', [{'xUnit': '', 'yUnit': ''}])
@@ -235,14 +348,11 @@ def parse_params(params):
         except (IndexError, TypeError):
             pass
 
-    cyclicvolta = params.get('cyclic_volta')
-    cyclicvolta = json.loads(cyclicvolta) if cyclicvolta else None
+    cyclicvolta = _json_param(params, 'cyclic_volta', require_object=True)
     listMaxMinPeaks = None
     user_data_type_mapping = params.get('data_type_mapping')
-    detector = params.get('detector')
-    detector = json.loads(detector) if detector else None
-    dsc_meta_data = params.get('dsc_meta_data')
-    dsc_meta_data = json.loads(dsc_meta_data) if dsc_meta_data else None
+    detector = _json_param(params, 'detector')
+    dsc_meta_data = _json_param(params, 'dsc_meta_data')
     lcms_uvvis_wavelength = params.get('lcms_uvvis_wavelength')
     lcms_mz_page = params.get('lcms_mz_page')
     lcms_mz_page_data = params.get('lcms_mz_page_data')
@@ -275,7 +385,7 @@ def parse_params(params):
     except (TypeError, ValueError):
         pass
 
-    return {
+    return Params({
         'select_x': select_x,
         'ref_name': ref_name,
         'ref_value': ref_value,
@@ -302,7 +412,7 @@ def parse_params(params):
         'lcms_mz_page_data': lcms_mz_page_data,
         'transmittance': transmittance,
         'invert_y': invert_y,
-    }
+    })
 
 
 def parse_solvent(base):

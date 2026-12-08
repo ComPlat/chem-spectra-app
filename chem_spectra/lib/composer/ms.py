@@ -10,9 +10,9 @@ class MSComposer(BaseComposer):
     def __init__(self, core):
         super().__init__(core)
         self.title = core.fname
-        self.meta = self.__compose()
+        self.meta = self._compose()
 
-    def __gen_headers_spectrum_orig(self):
+    def _gen_headers_spectrum_orig(self):
         return [
             '\n',
             TEXT_SPECTRUM_ORIG,
@@ -33,13 +33,13 @@ class MSComposer(BaseComposer):
             f'##$CSTHRESHOLD={self.core.thres / 100}\n',
         ]
 
-    def __gen_ntuples_begin(self):
+    def _gen_ntuples_begin(self):
         return ['##NTUPLES=MASS SPECTRUM\n']
 
-    def __gen_ntuples_end(self):
+    def _gen_ntuples_end(self):
         return ['##END NTUPLES=MASS SPECTRUM\n']
 
-    def __gen_config(self):
+    def _gen_config(self):
         return [
             '##VAR_NAME= MASS, INTENSITY, RETENTION TIME\n',
             '##SYMBOL= X, Y, T\n',
@@ -51,7 +51,7 @@ class MSComposer(BaseComposer):
             f'##LAST= , , {len(self.core.datatables)}\n',
         ]
 
-    def __gen_ms_spectra(self):
+    def _gen_ms_spectra(self):
         # One join over every scan's lines. This used to write them to a
         # temporary file, read them back, strip and re-join: the same text,
         # held twice over, for tables that reach a hundred megabytes.
@@ -63,21 +63,21 @@ class MSComposer(BaseComposer):
             lines.extend(dt['dt'])
         return ''.join(lines)
 
-    def __compose(self):
+    def _compose(self):
         meta = []
-        meta.extend(self.__gen_headers_spectrum_orig())
+        meta.extend(self._gen_headers_spectrum_orig())
 
-        meta.extend(self.__gen_ntuples_begin())
-        meta.extend(self.__gen_config())
-        meta.append(self.__gen_ms_spectra())
-        meta.extend(self.__gen_ntuples_end())
+        meta.extend(self._gen_ntuples_begin())
+        meta.extend(self._gen_config())
+        meta.append(self._gen_ms_spectra())
+        meta.extend(self._gen_ntuples_end())
 
         meta.extend(self.generate_original_metadata())
 
         meta.extend(self.gen_ending())
         return meta
 
-    def __prism(self, spc):
+    def _prism(self, spc):
         blues_x, blues_y, greys_x, greys_y = [], [], [], []
         thres = 0
         if spc.shape[0] > 0:  # RESOLVE_VSMBNAN2
@@ -96,7 +96,7 @@ class MSComposer(BaseComposer):
     def prism_peaks(self):
         idx = (self.core.edit_scan or self.core.auto_scan) - 1
         spc = self.core.spectra[idx]
-        return self.__prism(spc) + tuple([idx+1])
+        return self._prism(spc) + tuple([idx+1])
 
     def tf_img(self):
         blues_x, blues_y, greys_x, greys_y, _ = self.prism_peaks()

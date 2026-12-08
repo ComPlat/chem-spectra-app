@@ -40,7 +40,7 @@ def _composer(datatype, extra_ldrs, tmp_path, params=None):
 def _info_box_text(composer):
     """What __generate_info_box writes onto an axes, without rendering a file."""
     _, ax = new_figure()
-    composer._CurveComposer__generate_info_box(ax)
+    composer._generate_info_box(ax)
     return ax.texts[0].get_text() if ax.texts else None
 
 
