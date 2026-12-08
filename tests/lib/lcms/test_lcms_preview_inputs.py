@@ -29,3 +29,81 @@ def test_a_tic_has_no_preview_whatever_it_is_called(tmp_path, name):
     shutil.copy(TIC_ONLY, path)
 
     assert lcms_preview_image_from_jdx_files([str(path)]) is None
+
+
+# -- headers only, and the upload's name as a fallback -----------------------
+
+import zipfile  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from chem_spectra.lib.lcms.parse import (  # noqa: E402
+    UVVIS_PEAK_MARKER, _MARKER_SCAN_CHUNK, has_uvvis_peak_marker,
+    read_header_text,
+)
+
+SYNTHETIC = './tests/fixtures/source/lcms/lcms_synthetic.zip'
+
+
+def _member(name):
+    with zipfile.ZipFile(SYNTHETIC) as archive:
+        return archive.read(f'data/{name}').decode()
+
+
+def _unclassified_mz(tmp_path, copy_name):
+    """The synthetic mass spectrum with a header the classifier cannot name:
+    `DATA TYPE=LC/MS`, no MZ, M/Z or MASS SPECTRUM in it."""
+    body = _member('lcms_mz_plus.jdx').replace(
+        '##DATA TYPE=MASS SPECTRUM', '##DATA TYPE=LC/MS')
+    path = tmp_path / copy_name
+    path.write_text(body)
+    return path
+
+
+def test_an_unclassified_mass_spectrum_is_found_by_its_upload_name(tmp_path):
+    path = _unclassified_mz(tmp_path, 'tmpab3k9xq1.jdx')
+    upload = SimpleNamespace(name=str(path), source_name='sample_mz.jdx')
+
+    assert lcms_preview_image_from_jdx_files([upload]) is not None
+
+
+@pytest.mark.parametrize('source_name', [None, 'sample.jdx', 'amzone.jdx'])
+def test_the_name_fallback_needs_mz_as_a_word_of_the_upload_name(
+        tmp_path, source_name):
+    # the copy's own name holds "mz" in its random characters: never read
+    path = _unclassified_mz(tmp_path, 'tmpab_mz_q1.jdx')
+    upload = SimpleNamespace(name=str(path), source_name=source_name)
+
+    assert lcms_preview_image_from_jdx_files([upload]) is None
+
+
+def test_a_file_the_header_names_wins_over_the_name_fallback(tmp_path):
+    unclassified = _unclassified_mz(tmp_path, 'tmp1.jdx')
+    named = tmp_path / 'tmp2.jdx'
+    named.write_text(_member('lcms_mz_minus.jdx'))
+    uploads = [
+        SimpleNamespace(name=str(unclassified), source_name='a_mz.jdx'),
+        SimpleNamespace(name=str(named), source_name='b.jdx'),
+    ]
+    from chem_spectra.lib.lcms.preview import _mz_path, _source_names
+    paths = [u.name for u in uploads]
+
+    assert _mz_path(paths, _source_names(uploads), skip=None) == str(named)
+
+
+def test_the_header_read_stops_at_its_limit(tmp_path):
+    path = tmp_path / 'long.jdx'
+    path.write_text(''.join(f'##LINE{i}=x\n' for i in range(1000)))
+
+    text = read_header_text(str(path))
+
+    assert text.count('\n') == 200
+    assert '##LINE199=' in text and '##LINE200=' not in text
+
+
+@pytest.mark.parametrize('split', [1, len(UVVIS_PEAK_MARKER) // 2, len(UVVIS_PEAK_MARKER) - 1])
+def test_the_peak_marker_is_found_across_two_chunks(tmp_path, split):
+    path = tmp_path / 'peaks.jdx'
+    path.write_text(
+        'x' * (_MARKER_SCAN_CHUNK - split) + UVVIS_PEAK_MARKER + '\n')
+
+    assert has_uvvis_peak_marker(str(path))
