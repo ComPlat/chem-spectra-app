@@ -58,6 +58,12 @@ ABSORBANCE_UNITS = frozenset({
 })
 
 
+# The unit this app writes when it has to name one itself: a file that
+# declares no y unit, or a Bruker FID it reads. JCAMP-DX 4.24 (6.2.2) spells it
+# this way; `ARBITRARY` alone is not a unit the standard defines.
+ARBITRARY_UNITS = 'ARBITRARY UNITS'
+
+
 # Units that name no quantity at all. The technique decides for these, and
 # only for these: `AU` is as likely to be arbitrary units as absorbance
 # units, and a bare `A` is as likely to be amperes. Guessing is worse than
