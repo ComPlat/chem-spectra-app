@@ -467,7 +467,7 @@ def _acetonitrile(params, dic):
               for k, w in zip(range(-3, 4), [1.0, 3.0, 6.0, 7.0, 6.0, 3.0, 1.0], strict=True)]
     nitrile = [{'x': 118.26, 'y': 4.0}]
     sample = [{'x': 125.4, 'y': 9.0}]
-    filtered = converter._JcampCurveConverter__filter_solvent_peaks(
+    filtered = converter._filter_solvent_peaks(
         septet + nitrile + sample)
     return sorted(round(p['x'], 2) for p in filtered)
 

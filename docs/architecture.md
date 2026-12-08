@@ -67,7 +67,8 @@ Important files:
 - `chem_spectra/controller/spectra_layout_api.py`
 - `chem_spectra/controller/helper/file_container.py`
 - `chem_spectra/controller/helper/refusal.py`
-- `chem_spectra/controller/helper/share.py`
+- `chem_spectra/controller/helper/params.py` (what a request asks for)
+- `chem_spectra/controller/helper/responses.py` (zip answers)
 
 Logic that belongs in controllers:
 
@@ -196,7 +197,15 @@ File: `chem_spectra/model/transformer.py`
 
 `TransformerModel` is the central orchestration class for spectrum transformation.
 
-Its public methods are used by controllers to request different output shapes:
+`convert()` is what controllers call: it runs the reader the upload needs
+and returns a `Conversion`, one shape on every path -- the composers and
+their converters (empty when nothing converted), `invalid_molfile`, the
+`BagItModel` for an archive upload (`model/bagit.py`), and `sequence` for a
+processed Bruker upload, which answers several spectra. Which kind of zip an
+upload is, is read by `model/upload_routing.py`.
+
+The older methods are built on `convert()` and kept for tests and a few
+routes:
 
 - `convert2jcamp()`
 - `convert2img()`
@@ -225,7 +234,7 @@ It chooses and wires together:
 
 #### Decision Logic
 
-The main decision point is `to_composer()`.
+The main decision point is `convert()` (its `_path()` picks the reader).
 
 <div align="center" style="overflow-x: auto;">
   <img src="./diagrams/generated/transformer-decision-flow.svg" alt="Transformer Decision Flow" width="100%" style="width: 100%; min-width: 1000px; max-height: 840px; height: auto; object-fit: contain;">
@@ -245,7 +254,7 @@ The main branches are:
 | `raw`, `mzml`, `mzxml` | `MSConverter` -> `MSComposer` |
 | `cdf` | `CdfBaseConverter` -> `CdfMSConverter` -> `MSComposer` |
 | `zip` with Bruker `fid` | `FidBaseConverter` or `FidHasBruckerProcessed` -> `JcampCurveConverter` -> `CurveComposer` |
-| `zip` with `bagit.txt` | `BagItBaseConverter` |
+| `zip` with `bagit.txt` | `BagItModel` |
 | JCAMP-like input | `JcampBaseConverter` -> `JcampMSConverter`/`MSComposer` or `JcampCurveConverter`/`CurveComposer` |
 
 The ZIP path is more complex:
@@ -267,15 +276,12 @@ Examples:
 - `jcamp2cvp()` writes the uploaded text to a temporary file, creates `JcampBaseConverter`, then branches on `jbcv.typ`.
 - Bruker ZIP conversion produces NMR-like converter data, then creates `JcampCurveConverter` and `CurveComposer`.
 
-When modifying `TransformerModel`, be careful with return shapes. Some callers expect:
+New callers read a `Conversion` from `convert()`. The older methods keep
+their shapes for the tests that read them: `to_composer()` gives
+`(composer, invalid_molfile)` with the composer `False`, a list (processed
+Bruker), or the `BagItModel`; `to_converter()` likewise.
 
-- `(converter, composer, invalid_molfile)`
-- `(composer, invalid_molfile)`
-- `False` values on failure
-- `BagItBaseConverter` as both converter-like and composer-like object
-- sequences of composers for processed Bruker ZIP data
-
-The code currently assumes `self.params['ext']` exists in `to_composer()` and `to_converter()`. Some helpers can return `params=False` when no form parameters are present. If extending call paths, validate how `params` is constructed before invoking these methods.
+The code currently assumes `self.params['ext']` exists in `convert()`. Some helpers can return `params=False` when no form parameters are present. If extending call paths, validate how `params` is constructed before invoking these methods.
 
 ### `InferencerModel`
 
@@ -645,7 +651,7 @@ Modify this layer when generated output changes.
 
 ### `msconvert`
 
-Used in: `chem_spectra/lib/converter/ms.py`
+Used in: `chem_spectra/lib/converter/msconvert.py`
 
 `MSConverter` depends on an external msconvert service for RAW mass spectrometry conversion. It reaches it two ways, with the same command:
 
@@ -762,7 +768,9 @@ everything else, so these names mean what they say.
 **`Curve` names the converter and composer pair that handles every technique
 *except* mass spectrometry.** `JcampCurveConverter` and
 `CurveComposer`, in `converter/jcamp/curve.py` and
-`composer/curve.py`. MS keeps `JcampMSConverter` and `MSComposer`.
+`composer/curve.py`. The converter's concerns sit in mixins beside it:
+units and transmittance (`jcamp/units.py`), peaks (`jcamp/peaks.py`), and
+integrals, multiplets and CV pairs from the file (`jcamp/file_tables.py`). MS keeps `JcampMSConverter` and `MSComposer`.
 
 The exclusion is permanent, not pending. PR #297 measured the overlap between
 the two composers before deciding: 2 of 27 shared base methods, and `tf_img`

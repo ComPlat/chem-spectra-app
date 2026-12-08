@@ -129,7 +129,7 @@ def test_solvent_filter_keeps_most_intense_peak_in_range():
         {'x': 120.0, 'y': 70.0},
     ]
 
-    filtered_peaks = converter._JcampCurveConverter__filter_solvent_peaks(peaks)
+    filtered_peaks = converter._filter_solvent_peaks(peaks)
     kept_solvent_peaks = [peak for peak in filtered_peaks if 74.16 < peak['x'] < 80.16]
 
     assert len(kept_solvent_peaks) == 1
@@ -153,7 +153,7 @@ def test_solvent_filter_keeps_a_sample_peak_elsewhere_in_the_window():
         {'x': 79.30, 'y': 40.0},
     ]
 
-    filtered = converter._JcampCurveConverter__filter_solvent_peaks(peaks)
+    filtered = converter._filter_solvent_peaks(peaks)
 
     assert sorted(peak['x'] for peak in filtered) == [77.00, 79.30]
 
@@ -369,7 +369,7 @@ def _acetone_converter(params, dic):
 
 
 def _filtered(converter, peaks):
-    kept = converter._JcampCurveConverter__filter_solvent_peaks(peaks)
+    kept = converter._filter_solvent_peaks(peaks)
     return sorted(round(peak['x'], 2) for peak in kept)
 
 
@@ -411,7 +411,7 @@ def test_an_unlabelled_acetone_spectrum_is_referenced_at_29_84():
     for x, height in ((methyl, 100.0), (carbonyl, 80.0)):
         converter.ys[np.argmin(abs(converter.xs - x))] = height
 
-    assert converter._JcampCurveConverter__refresh_solvent() is True
+    assert converter._refresh_solvent() is True
 
     assert converter.dic['$CSSOLVENTNAME'] == ['Acetone-d6 (sep)']
     assert converter.dic['$CSSOLVENTVALUE'] == ['29.84']

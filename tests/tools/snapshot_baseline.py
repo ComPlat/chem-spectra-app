@@ -37,7 +37,7 @@ from pathlib import Path
 from werkzeug.datastructures import FileStorage
 
 from chem_spectra.controller.helper.file_container import FileContainer
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 from chem_spectra.model.transformer import TransformerModel
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -242,7 +242,7 @@ def _drive(container, molfile, params, exact=True):
             _observables(c.core, c, exact=exact if idx == 0 else True)
             for idx, c in enumerate(composer)
         ]}
-    if isinstance(composer, BagItBaseConverter):
+    if isinstance(composer, BagItModel):
         return _bagit_observables(composer)
     if isinstance(converter, list):
         converter = converter[0] if converter else None

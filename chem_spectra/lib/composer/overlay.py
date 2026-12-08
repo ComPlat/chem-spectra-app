@@ -1,7 +1,7 @@
 """One renderer for the images that overlay several spectra.
 
 `/combine_images` (TransformerModel.tf_combine) and a BagIt archive's
-combined image (BagItBaseConverter) each draw several curves on one figure,
+combined image (BagItModel) each draw several curves on one figure,
 with the active spectrum's peaks and integrals on top. They used to do it in
 two copies of the same code. Each now reads its own inputs into `Curve`s and
 draws them here.

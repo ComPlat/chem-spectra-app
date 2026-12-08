@@ -3,13 +3,17 @@ from typing import IO
 import json
 import logging
 
-from chem_spectra.lib.external.chemotion_converter_lcms import (
-    NamedFile,
-    lcms_preview_image_from_jdx_files,
-    lcms_df_from_peak_jdx,
-    lcms_df_from_uvvis_jdx,
+from chem_spectra.lib.lcms.frame import (
+    lcms_df_from_peak_jdx, lcms_df_from_uvvis_jdx,
+)
+from chem_spectra.lib.lcms.jcamp import (
     lcms_uvvis_peak_jcamp_from_df,
+)
+from chem_spectra.lib.lcms.parse import (
     lcms_uvvis_units_from_jdx,
+)
+from chem_spectra.lib.lcms.preview import (
+    NamedFile, lcms_preview_image_from_jdx_files,
 )
 
 logger = logging.getLogger(__name__)

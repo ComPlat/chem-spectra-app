@@ -14,7 +14,7 @@ key, so a technique becomes one mapping line plus one entry here.
 
 The axis and threshold values were extracted from the pre-refactor tree by
 execution, not by reading, and are pinned by
-`tests/lib/composer/test_technique_rendering_matrix.py`.
+`tests/lib/composer/test_curve_rendering_matrix.py`.
 
 The four NMR gates are consumed by `BaseComposer` and `CurveComposer`,
 and their behaviour is covered by `tests/lib/composer/test_non_nmr_gates.py`
@@ -138,8 +138,8 @@ class SpectrumTechnique:
     # and Tg written into the JCAMP, from params or from the file's own LDRs
     dsc_metadata: bool = False
 
-    # model/transformer.py tf_combine and converter/bagit/base.py: the trace
-    # is one branch of a sorption isotherm, labelled ADSORPTION or
+    # composer/overlay.py (sorption_branch), for both overlay images: the
+    # trace is one branch of a sorption isotherm, labelled ADSORPTION or
     # DESORPTION and marked '^' or 'v' depending on which way x runs.
     sorption_branches: bool = False
 
@@ -165,8 +165,8 @@ SPECTRUM_TECHNIQUES = {
     'RAMAN': SpectrumTechnique('RAMAN', x_reversed=True, threshold=0.07,
                           em_wave=True, store_in_drawn_order=True),
     # MS is not routed through CurveComposer yet: every production
-    # `typ == 'MS'` path goes to MSComposer (transformer.py:273, :381,
-    # bagit/base.py:82), which draws sticks and never calls plt.xlim, so
+    # `typ == 'MS'` path goes to MSComposer (model/transformer.py and
+    # model/bagit.py), which draws sticks and never sets the x limits, so
     # m/z renders ascending. This entry is therefore unread today, and
     # x_reversed=False is what it must be when the MS fold makes it live.
     'MS': SpectrumTechnique('MS', x_reversed=False, threshold=0.05),

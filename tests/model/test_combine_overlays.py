@@ -17,7 +17,7 @@ from werkzeug.datastructures import FileStorage
 
 from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.lib.composer.curve import CurveComposer
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
+from chem_spectra.model.bagit import BagItModel
 from chem_spectra.model.transformer import TransformerModel
 
 H1 = './tests/fixtures/source/1H.dx'
@@ -183,7 +183,7 @@ def _bagit(tmp_path, params, invert=()):
     for name in invert:
         member = tmp_path / 'data' / name
         member.write_bytes(_inverted(member.read_bytes()))
-    return BagItBaseConverter(str(tmp_path), params)
+    return BagItModel(str(tmp_path), params)
 
 
 def test_the_bagit_overlay_goes_on_the_member_at_jcamp_idx(tmp_path, overlays):

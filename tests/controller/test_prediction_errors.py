@@ -16,7 +16,7 @@ import requests
 from fixtures.mock_predict_nmr import request_predict_nmr, response_predict_nmr
 
 from chem_spectra.controller.helper.file_container import FileContainer
-from chem_spectra.lib.converter.ms import MSConversionFailed, MSConverterUnavailable
+from chem_spectra.lib.converter.msconvert import MSConversionFailed, MSConverterUnavailable
 from chem_spectra.model.inferencer import InferencerModel as InferModel
 from chem_spectra.model.molecule import MoleculeModel
 
@@ -285,7 +285,7 @@ def test_ms_refuses_a_spectrum_that_is_not_a_mass_spectrum(client, predictors):
 def test_ms_conversion_failure_stays_in_the_outline(
         client, predictors, error, code):
     with mock.patch(
-            'chem_spectra.controller.inference_api.TraModel.to_composer',
+            'chem_spectra.controller.inference_api.TraModel.convert',
             side_effect=error):
         outline = _outline(_post(client, MS, {
             'molfile': _molfile(),

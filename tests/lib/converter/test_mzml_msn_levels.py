@@ -12,7 +12,7 @@ from werkzeug.datastructures import FileStorage
 
 from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.lib.composer.ms import MSComposer
-from chem_spectra.lib.converter.ms import MSConverter
+from chem_spectra.lib.converter.msconvert import MSConverter
 
 SOURCE = './tests/fixtures/source/ms/svs813f1.mzML'
 LEVEL_1 = b'name="ms level" value="1"'

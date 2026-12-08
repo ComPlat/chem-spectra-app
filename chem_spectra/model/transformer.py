@@ -1,4 +1,5 @@
 import json
+from dataclasses import dataclass, field
 import logging
 import zipfile
 import tempfile
@@ -17,11 +18,9 @@ from chem_spectra.lib.converter.cdf.base import CdfBaseConverter
 from chem_spectra.lib.converter.cdf.ms import CdfMSConverter
 from chem_spectra.lib.converter.fid.base import FidBaseConverter
 from chem_spectra.lib.converter.fid.bruker import FidHasBruckerProcessed
-from chem_spectra.lib.converter.bagit.base import BagItBaseConverter
-from chem_spectra.lib.converter.jcamp.curve import UnconvertibleSpectrum
-from chem_spectra.lib.converter.share import is_jcamp_filename
-from chem_spectra.lib.converter.bagit.lcms_builder import build_lcms_composer
-from chem_spectra.lib.converter.ms import MSConverter
+from chem_spectra.model.bagit import BagItModel
+from chem_spectra.model.lcms_builder import build_lcms_composer
+from chem_spectra.lib.converter.msconvert import MSConverter
 from chem_spectra.lib.composer.curve import (
     CurveComposer,
 )
@@ -38,143 +37,33 @@ from chem_spectra.lib.shared.figure import drawing
 
 from chem_spectra.model.concern.property import decorate_sim_property
 
+from chem_spectra.model.upload_routing import (
+    refuse_if_bruker_multi_dimensional, search_bag_it_file, search_brucker_binary,
+    search_jdx_dir,
+)
+
 logger = logging.getLogger(__name__)
 
 
-def find_dir(path, name):
-    for root, _, files in os.walk(path):
-        if name in files:
-            return os.path.join(root)
-    return False
+@dataclass
+class Conversion:
+    """What an upload converts to, in one shape whatever its path.
 
-
-def refuse_if_bruker_multi_dimensional(td):
-    """Refuse an upload whose Bruker experiment is two- or more-dimensional.
-
-    Bruker writes a multi-dimensional experiment's data to `ser` and a 1D
-    one's to `fid`. A 2D experiment can carry a 1D one inside it, e.g. a DOSY
-    with its reference proton spectrum in a subdirectory (#250), and the
-    `fid` search found that one and converted it, as though the upload were
-    1D. So refuse when the `fid` that would be converted lies inside an
-    experiment with a `ser`, or when there is a `ser` and no `fid` at all.
-    A 1D experiment that merely sits beside a 2D one is still converted.
+    `composers` holds one per spectrum and `converters` their cores, in the
+    same order; both are empty when nothing converted. An archive upload is
+    `archive` instead: its members' outputs and combined image are built
+    there. `sequence` marks the path that answers several spectra (a
+    processed Bruker upload), even when it found only one, since the answer
+    is shaped differently from a single spectrum's.
     """
-    top = os.path.realpath(td)
-    ser_dirs = sorted(
-        os.path.realpath(root) for root, _, files in os.walk(td)
-        if 'ser' in files
-    )
-    if not ser_dirs:
-        return
-    fid_dir = find_dir(td, 'fid')
-    if fid_dir:
-        enclosing = None
-        d = os.path.realpath(fid_dir)
-        while d.startswith(top):
-            if d in ser_dirs:
-                enclosing = d
-                break
-            if d == top:
-                break
-            d = os.path.dirname(d)
-        if enclosing is None:
-            return
-    else:
-        enclosing = ser_dirs[0]
-    files = os.listdir(enclosing)
-    dimensions = 1 + sum(
-        f'acqu{n}s' in files for n in range(2, 9))
-    where = os.path.relpath(enclosing, top)
-    prefix = '' if where == '.' else f'{where}: '
-    raise UnconvertibleSpectrum(
-        prefix + f'this is a {max(dimensions, 2)}D NMR experiment. ChemSpectra reads '
-        'one-dimensional spectra only; open it in NMRium '
-        'instead')
+    composers: list = field(default_factory=list)
+    converters: list = field(default_factory=list)
+    invalid_molfile: bool = False
+    archive: BagItModel | None = None
+    sequence: bool = False
 
-
-def search_brucker_binary(td):
-    try:
-        has_processed_files = search_processed_file(td)
-        target_dir = find_dir(td, 'fid')
-        if target_dir:
-            return target_dir, has_processed_files
-        return False, has_processed_files
-    except Exception:  # noqa: E722
-        return False, False
-
-def search_processed_file(td):
-    try:
-        pdata_dir = find_and_get_dir(td, 'pdata')
-        for _root, dirs, _ in os.walk(pdata_dir):
-            return (len(dirs) > 0)
-    except (OSError, TypeError):
-        return False
-
-def find_and_get_dir(path, name):
-    for root, dirs, _ in os.walk(path):
-        if name in dirs:
-            return os.path.join(root, name)
-    return False
-
-def find_dirs(path, name):
-    """Every directory under `path` holding a file called `name`, sorted.
-
-    `find_dir` returns the first and stops, which is right when looking for
-    the one `fid` in a Bruker upload. For BagIt it silently decided which of
-    several archives to process -- see `search_bag_it_file`.
-    """
-    found = []
-    for root, _, files in os.walk(path):
-        if name in files:
-            found.append(root)
-    return sorted(found)
-
-
-def search_bag_it_file(td):
-    """The single BagIt root in this upload, or False.
-
-    Raises when there is more than one. A BagIt archive is a dataset, so two
-    of them in one upload are two datasets; merging them into one attachment
-    group would be wrong, and picking one -- which is what happened, whichever
-    `os.walk` reached first -- silently discarded the rest. Issue #244, where
-    the reporter asked for exactly this: "ELN needs to send feedback / warning
-    to user, to ask them to create additional Datasets".
-    """
-    try:
-        roots = find_dirs(td, 'bagit.txt')
-    except (OSError, TypeError):
-        return False
-    if len(roots) > 1:
-        raise UnconvertibleSpectrum(
-            f'this upload contains {len(roots)} BagIt archives. Each one is a separate '
-            'dataset, so they cannot be combined into a single attachment — '
-            'please upload them one at a time.')
-    return roots[0] if roots else False
-
-
-def search_jdx_dir(td):
-    try:
-        def _has_jdx(path):
-            try:
-                return any(
-                    is_jcamp_filename(name)
-                    for name in os.listdir(path)
-                    if os.path.isfile(os.path.join(path, name))
-                )
-            except OSError:
-                return False
-
-        if _has_jdx(td):
-            return td
-        subdirs = []
-        for entry in os.listdir(td):
-            sub = os.path.join(td, entry)
-            if os.path.isdir(sub) and _has_jdx(sub):
-                subdirs.append(sub)
-        return subdirs[0] if len(subdirs) == 1 else False
-    except OSError:
-        return False
-    return False
+    def __bool__(self):
+        return bool(self.composers) or self.archive is not None
 
 
 class TransformerModel:
@@ -184,11 +73,71 @@ class TransformerModel:
         self.params = params
         self.multiple_files = multiple_files
 
+    def convert(self):
+        """The upload converted, in one shape whatever its path: see
+        `Conversion`. Each call converts anew."""
+        path = self._path()
+        if path == 'ms':
+            composer = self.ms2composer()
+            return Conversion([composer], [composer.core])
+        if path == 'cdf':
+            converter, composer = self.cdf2cvp()
+            return Conversion([composer], [converter])
+        converters, composers, invalid_molfile = (
+            self.zip2cvp() if path == 'zip' else self.jcamp2cvp())
+        if isinstance(composers, BagItModel):
+            return Conversion([], [], invalid_molfile, archive=composers)
+        if isinstance(composers, list):
+            return Conversion(composers, converters, invalid_molfile,
+                              sequence=True)
+        if not composers:
+            return Conversion([], [], invalid_molfile)
+        return Conversion([composers], [converters], invalid_molfile)
+
+    def _path(self):
+        """Which reader the upload takes, by its extension or the request's
+        `ext`: 'ms' (RAW, mzML, mzXML via msconvert), 'cdf', 'zip' or 'jcamp'."""
+        ext = self.file.name.split('.')[-1].lower()
+        requested = self.params['ext']
+        if ext in ('raw', 'mzml', 'mzxml') or requested in ('raw', 'mzml', 'mzxml'):
+            return 'ms'
+        if ext == 'cdf' or requested == 'cdf':
+            return 'cdf'
+        if ext == 'zip' or requested == 'zip':
+            return 'zip'
+        return 'jcamp'
+
+    # The shapes below predate `convert()` and are kept for the tests that
+    # read them; the controllers use `convert()`.
+
+    def to_composer(self):
+        """(composer, invalid_molfile): one composer, a list of them, the
+        archive model, or False."""
+        conversion = self.convert()
+        if conversion.archive is not None:
+            return conversion.archive, conversion.invalid_molfile
+        if conversion.sequence:
+            return conversion.composers, conversion.invalid_molfile
+        return (conversion.composers[0] if conversion.composers else False,
+                conversion.invalid_molfile)
+
+    def to_converter(self):
+        """The converter, a list of them, the archive model, or False. For
+        RAW and mzML, the composer, as it always was."""
+        if self._path() == 'ms':
+            return self.ms2composer()
+        conversion = self.convert()
+        if conversion.archive is not None:
+            return conversion.archive
+        if conversion.sequence:
+            return conversion.converters
+        return conversion.converters[0] if conversion.converters else False
+
     def convert2jcamp(self):
         cmpsr, _ = self.to_composer()
         if not cmpsr:
             return False
-        if isinstance(cmpsr, BagItBaseConverter):
+        if isinstance(cmpsr, BagItModel):
             return cmpsr
         return cmpsr.tf_jcamp()
 
@@ -196,7 +145,7 @@ class TransformerModel:
         cmpsr, _ = self.to_composer()
         if not cmpsr:
             return False
-        if isinstance(cmpsr, BagItBaseConverter):
+        if isinstance(cmpsr, BagItModel):
             return cmpsr
         return cmpsr.tf_img()
 
@@ -210,49 +159,9 @@ class TransformerModel:
         as the image slot, as callers expect. Not for a list of composers."""
         if not cmpsr:
             return False, False, False
-        if isinstance(cmpsr, BagItBaseConverter):
+        if isinstance(cmpsr, BagItModel):
             return False, cmpsr, False
         return cmpsr.tf_jcamp(), cmpsr.tf_img(), cmpsr.tf_csv()
-
-    def to_composer(self):
-        is_raw_mzml = self.file.name.split('.')[-1].lower() in ['raw', 'mzml', 'mzxml']     # noqa: E501
-        is_cdf = self.file.name.split('.')[-1].lower() in ['cdf']
-        is_zip = self.file.name.split('.')[-1].lower() in ['zip']
-        is_raw_mzml_by_params = self.params['ext'] in ['raw', 'mzml', 'mzxml']
-        is_cdf_by_params = self.params['ext'] in ['cdf']
-        is_zip_by_params = self.params['ext'] in ['zip']
-        if is_raw_mzml or is_raw_mzml_by_params:
-            return self.ms2composer(), False
-        if is_cdf or is_cdf_by_params:
-            _, cp = self.cdf2cvp()
-            return cp, False
-        if is_zip or is_zip_by_params:
-            _, cp, invalid_molfile = self.zip2cvp()
-            return cp, invalid_molfile
-        else:
-            _, cp, invalid_molfile = self.jcamp2cvp()
-            return cp, invalid_molfile
-
-    def to_converter(self):
-        is_raw_mzml = self.file.name.split('.')[-1].lower() in ['raw', 'mzml', 'mzxml']     # noqa: E501
-        is_cdf = self.file.name.split('.')[-1].lower() in ['cdf']
-        is_zip = self.file.name.split('.')[-1].lower() in ['zip']
-        is_raw_mzml_by_params = self.params['ext'] in ['raw', 'mzml', 'mzxml']
-        is_cdf_by_params = self.params['ext'] in ['cdf']
-        is_zip_by_params = self.params['ext'] in ['zip']
-        if is_raw_mzml or is_raw_mzml_by_params:
-            return self.ms2composer()
-        if is_cdf or is_cdf_by_params:
-            cv, _ = self.cdf2cvp()
-            return cv
-        if is_zip or is_zip_by_params:
-            cv, _, _ = self.zip2cvp()
-            return cv
-        else:
-            # jcamp2cvp returns (converter, composer, invalid_molfile);
-            # unpacking two of them raised ValueError on every JCAMP file
-            cv, _, _ = self.jcamp2cvp()
-            return cv
 
     def ms2composer(self):
         mscv = MSConverter(self.file, self.params)
@@ -309,12 +218,12 @@ class TransformerModel:
 
             is_bagit = search_bag_it_file(td)
             if is_bagit:
-                bagcv = BagItBaseConverter(is_bagit, self.params, self.file.name)
+                bagcv = BagItModel(is_bagit, self.params, self.file.name)
                 return bagcv, bagcv, False
 
             jdx_dir = search_jdx_dir(td)
             if jdx_dir:
-                bagcv = BagItBaseConverter(jdx_dir, self.params, self.file.name)
+                bagcv = BagItModel(jdx_dir, self.params, self.file.name)
                 return bagcv, bagcv, False
 
         return False, False, False

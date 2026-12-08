@@ -8,9 +8,9 @@ from chem_spectra.controller.helper.file_container import FileContainer
 from chem_spectra.controller.helper.refusal import (
     request_too_large_reason, uploaded_file,
 )
-from chem_spectra.controller.helper.share import parse_array_to_dict_xys
+from chem_spectra.controller.helper.params import parse_array_to_dict_xys
 
-from chem_spectra.lib.converter.ms import MSConversionFailed
+from chem_spectra.lib.converter.msconvert import MSConversionFailed
 from chem_spectra.lib.converter.share import UnconvertibleSpectrum
 from chem_spectra.model.inferencer import (
     InferencerModel as InferModel, outline, UNUSABLE_REQUEST, NOT_AVAILABLE,
@@ -198,9 +198,11 @@ def chemspectra_predict_ms():
     if not mm:
         return _unusable('No readable molfile was sent.')
     try:
-        tm, _ = TraModel(
+        conversion = TraModel(
             spectrum, molfile=None, params={'ext': 'jdx'}
-        ).to_composer()
+        ).convert()
+        tm = conversion.archive or (
+            conversion.composers[0] if conversion.composers else None)
     except (UnconvertibleSpectrum, MSConversionFailed) as err:
         return _conversion_failed(err)
     if not tm:

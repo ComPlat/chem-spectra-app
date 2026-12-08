@@ -24,7 +24,7 @@ import pytest
 from werkzeug.datastructures import FileStorage
 
 from chem_spectra.controller.helper.file_container import FileContainer
-from chem_spectra.lib.converter.ms import (
+from chem_spectra.lib.converter.msconvert import (
     MSConversionFailed,
     MSConverter,
     SIDECAR_TIMEOUT,
@@ -112,7 +112,7 @@ def test_a_missing_mzml_is_reported_rather_than_iterated(monkeypatch):
     """Sidecar reports success, no file appears. Previously this polled for
     120s and then raised TypeError somewhere else entirely."""
     monkeypatch.setattr(sbp, 'run', _fake_run(returncode=0))
-    monkeypatch.setattr('chem_spectra.lib.converter.ms.MZML_WAIT', 0.05)
+    monkeypatch.setattr('chem_spectra.lib.converter.msconvert.MZML_WAIT', 0.05)
 
     upload, handle = _upload(RAW)
     try:
@@ -152,7 +152,7 @@ def test_an_mzml_upload_is_not_waited_for(tmp_path, monkeypatch):
     """mzML and mzXML are written synchronously by __get_mzml, so there is no
     conversion to wait for. Polling them for MZML_WAIT only delayed the
     answer by two minutes and made a data problem look like a converter one."""
-    monkeypatch.setattr('chem_spectra.lib.converter.ms.MZML_WAIT', 60.0)
+    monkeypatch.setattr('chem_spectra.lib.converter.msconvert.MZML_WAIT', 60.0)
     broken = tmp_path / 'corrupt.mzML'
     broken.write_text('<mzML>truncated and inval')
 
@@ -177,7 +177,7 @@ def test_a_failed_conversion_leaves_nothing_behind(monkeypatch):
     monkeypatch.setattr(sbp, 'run', _fake_run(returncode=1, stderr='nope'))
 
     captured = {}
-    from chem_spectra.lib.converter import ms as ms_module
+    from chem_spectra.lib.converter import msconvert as ms_module
     original = ms_module.MSConverter._MSConverter__mk_dir
 
     def remember(self):
@@ -247,7 +247,7 @@ def test_an_outage_and_an_unusable_file_are_told_apart():
     """422 says the upload cannot be processed; 502 says the converter is not
     answering. Telling a chemist their file is unprocessable when the service
     is down sends them to look in the wrong place."""
-    from chem_spectra.lib.converter.ms import MSConverterUnavailable
+    from chem_spectra.lib.converter.msconvert import MSConverterUnavailable
 
     assert MSConversionFailed.status == 422
     assert MSConverterUnavailable.status == 502
