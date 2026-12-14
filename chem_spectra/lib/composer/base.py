@@ -1,4 +1,5 @@
 import tempfile
+from chem_spectra.lib.converter.share import json_object
 from chem_spectra.lib.shared.misc import is_number
 from chem_spectra.lib.shared.calc import (  # noqa: E402
     calc_mpy_center
@@ -283,7 +284,7 @@ class BaseComposer:
         return self.core.technique or UNKNOWN_TECHNIQUE
 
     def prepare_itg_mpy(self):
-        core_itg = self.core.params.get('integration')
+        core_itg = json_object(self.core.params.get('integration'))
         core_mpy = self.core.params.get('multiplicity') or {}
         if not core_itg:
             return
@@ -346,7 +347,7 @@ class BaseComposer:
         return table
 
     def gen_integration_info(self):
-        core_itg = self.core.params.get('integration') or {}
+        core_itg = json_object(self.core.params.get('integration'))
         if core_itg.get('edited'):
             if len(self.itgs) > 0:
                 return self._build_integration_lines(self.itgs)
@@ -384,7 +385,7 @@ class BaseComposer:
     def gen_csit_factor_info(self):
         if len(self.itgs) == 0:
             return []
-        core_itg = self.core.params.get('integration') or {}
+        core_itg = json_object(self.core.params.get('integration'))
         if not core_itg.get('edited'):
             return []
         ref_factor = core_itg.get('refFactor', 1)
@@ -393,7 +394,7 @@ class BaseComposer:
     def gen_csit_area_info(self):
         if len(self.itgs) == 0:
             return []
-        core_itg = self.core.params.get('integration') or {}
+        core_itg = json_object(self.core.params.get('integration'))
         if not core_itg.get('edited'):
             return []
         ref_area = core_itg.get('refArea', 1)
@@ -408,7 +409,7 @@ class BaseComposer:
         elif core_mpy.get('edited'):
             return []
         elif 'stack' in core_mpy:
-            core_itg = self.core.params.get('integration') or {}
+            core_itg = json_object(self.core.params.get('integration'))
             if 'originStack' not in core_itg:
                 return self.core.mpy_itg_table
             return self._serialize_multiplicity_stack(core_mpy.get('stack') or [])
