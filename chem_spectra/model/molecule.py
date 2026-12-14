@@ -22,9 +22,14 @@ class MoleculeModel:
 
     def _decorate(self, mol):
         if self.layout == '1H':
-            m_hyd = Chem.AddHs(mol)
-            AllChem.Compute2DCoords(m_hyd)
-            self.moltxt = Chem.MolToMolBlock(m_hyd)
+            # a molecule RDKit reads can still fail here; that is the same
+            # unreadable molfile for the caller, not a 500
+            try:
+                m_hyd = Chem.AddHs(mol)
+                AllChem.Compute2DCoords(m_hyd)
+                self.moltxt = Chem.MolToMolBlock(m_hyd)
+            except (RuntimeError, ValueError) as err:
+                raise UnreadableMolfile(f'RDKit could not decorate the molecule: {err}') from err
             return m_hyd
         else:
             return mol
@@ -54,8 +59,11 @@ class MoleculeModel:
 
     def _set_svg(self):
         drawer = Draw.MolDraw2DSVG(300, 150)
-        drawer.DrawMolecule(self.mol)
-        drawer.FinishDrawing()
+        try:
+            drawer.DrawMolecule(self.mol)
+            drawer.FinishDrawing()
+        except (RuntimeError, ValueError) as err:
+            raise UnreadableMolfile(f'RDKit could not draw the molecule: {err}') from err
         svg = drawer.GetDrawingText().replace('svg:', '')
         return svg
 
