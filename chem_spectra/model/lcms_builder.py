@@ -129,7 +129,7 @@ def _close_silently(handles):
     for handle in handles:
         try:
             handle.close()
-        except Exception:
+        except OSError:
             pass
 
 
@@ -146,13 +146,15 @@ def build_lcms_composer(
     try:
         for path in ordered_paths:
             tmp_files.append(_copy_to_named_tmp(path))
-    except Exception:
+    except OSError:
         _close_silently(tmp_files)
         return None
 
     try:
         preview = lcms_preview_image_from_jdx_files(tmp_files, params)
-    except Exception:
+    except Exception as err:
+        # Broad on purpose: the preview image must never cost the answer.
+        logger.warning('LC/MS preview failed: %s', err)
         preview = None
 
     return LCMSConverterAppComposer(tmp_files, preview, params)
@@ -173,6 +175,8 @@ def append_lcms_group(
     try:
         composer = build_lcms_composer(lcms_paths, params)
     except Exception as err:
+        # Broad on purpose: one LC/MS group must not cost an archive's other
+        # spectra.
         logger.warning(
             "Skip LC/MS group (%d files): builder raised %s",
             len(lcms_paths), err,
@@ -189,17 +193,18 @@ def append_lcms_group(
     try:
         composer.tf_jcamp()
     except Exception as err:
+        # Broad on purpose: one LC/MS group must not cost an archive's other
+        # spectra.
         logger.warning("LC/MS group: tf_jcamp failed (%s); using raw inputs", err)
 
     try:
         preview = composer.tf_img()
-    except Exception:
+    except Exception as err:
+        # Broad on purpose: the preview image must never cost the answer.
+        logger.warning('LC/MS group: tf_img failed (%s)', err)
         preview = None
 
-    try:
-        csv_file = composer.tf_csv()
-    except Exception:
-        csv_file = None
+    csv_file = composer.tf_csv()
 
     files = list(composer.data or [])
     n = len(files)

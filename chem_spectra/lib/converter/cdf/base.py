@@ -7,7 +7,7 @@ from chem_spectra.lib.converter.jcamp.reader import block_from_headers
 class CdfBaseConverter:
     def __init__(self, path, params=False):
         self.params = parse_params(params)
-        self.dic, self.data = self.__read(path)
+        self.dic, self.data = self._read(path)
         self.datatypes = ['MASS SPECTRUM']
         self.datatype = 'MASS SPECTRUM'
         # Not a JCAMP file: this core's own header dict is its only block.
@@ -18,7 +18,7 @@ class CdfBaseConverter:
         self.typ = 'MS'
         self.fname = '.'.join(params.get('fname').split('.')[:-1])
 
-    def __read(self, path):
+    def _read(self, path):
         cdf = netCDF4.Dataset(path)
         if 'mass_values' not in cdf.variables:
             # An AIA chromatography file (ANDI/CHROM: one detector trace in

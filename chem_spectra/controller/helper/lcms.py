@@ -15,11 +15,11 @@ def _param_to_text(value):
     if hasattr(value, 'read'):
         try:
             content = value.read()
-        except Exception:
+        except (OSError, ValueError):
             return None
         try:
             value.seek(0)
-        except Exception:
+        except (AttributeError, OSError, ValueError):
             pass
         if isinstance(content, bytes):
             return content.decode('utf-8', errors='ignore')
@@ -30,11 +30,11 @@ def _param_to_text(value):
         if hasattr(tmp_file, 'read'):
             try:
                 content = tmp_file.read()
-            except Exception:
+            except (OSError, ValueError):
                 return None
             try:
                 tmp_file.seek(0)
-            except Exception:
+            except (AttributeError, OSError, ValueError):
                 pass
             if isinstance(content, bytes):
                 return content.decode('utf-8', errors='ignore')

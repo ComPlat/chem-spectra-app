@@ -327,8 +327,8 @@ class UnitsMixin:
     def _set_x_unit(self):
         x_unit = None
         
-        if 'axesUnits' in self.params and self.params['axesUnits'] is not None:
-          axesUnits = self.params['axesUnits']
+        if 'axesUnits' in self.params and self.params.axes_units is not None:
+          axesUnits = self.params.axes_units
           xUnit = axesUnits['xUnit']
           if xUnit != '':
             return xUnit

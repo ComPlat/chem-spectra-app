@@ -8,7 +8,7 @@ DICT_DIGITS = {"0": "@",
 
 
 class DatatableModel:
-    def __to_encode_str(self, num):
+    def _to_encode_str(self, num):
         num_abs_lst = list(str(abs(int(num))))
         if num < 0:
             num_abs_lst[0] = DICT_DIGITS['-' + num_abs_lst[0]]
@@ -16,10 +16,10 @@ class DatatableModel:
             num_abs_lst[0] = DICT_DIGITS[num_abs_lst[0]]
         return ''.join(num_abs_lst)
 
-    def __encode_row(self, x, ys):
+    def _encode_row(self, x, ys):
         output = [str(x)]
         for y in ys:
-            output.append(self.__to_encode_str(y))
+            output.append(self._to_encode_str(y))
 
         return ''.join(output) + '\n'
 
@@ -43,10 +43,30 @@ class DatatableModel:
                     line_x = i
                 line += str(abs(v))
                 if len(line) > 66 or i+1 == total_count:
-                    output = self.__encode_row(total_count - line_x, ys)
+                    output = self._encode_row(total_count - line_x, ys)
                     calculate_ys.append(output)
                     ys = []
                     line = None
                     line_x = None
 
         return calculate_ys
+
+
+def boundary_of(xs, ys):
+    """The x and y extremes, as every curve core reports them."""
+    return {
+        'x': {'max': xs.max(), 'min': xs.min()},
+        'y': {'max': ys.max(), 'min': ys.min()},
+    }
+
+
+def encode_datatable(xs, ys, factor, data_format):
+    """The `##XYDATA` / `##XYPOINTS` body for a curve.
+
+    `(XY..XY)` data is written back as points; anything else as compressed
+    `(X++(Y..Y))` rows, scaled by the y factor (1.0 when there is none).
+    """
+    y_factor = (factor and factor['y']) or 1.0
+    if data_format == '(XY..XY)':
+        return DatatableModel().encode(ys, y_factor, xs, True)
+    return DatatableModel().encode(ys, y_factor)

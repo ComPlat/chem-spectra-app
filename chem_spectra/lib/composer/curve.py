@@ -42,20 +42,29 @@ def flip_overlay_if_inverted(ax, inverted):
 
 
 class CurveComposer(BaseComposer):
+    """The JCAMP and image writer for a 1D curve.
+
+    Its core is a `JcampCurveConverter`, or an `NMRiumDataConverter` for
+    `tf_jcamp` only. Every core declares what this class reads
+    unconditionally -- `technique`, `params`, `transmittance_recorded`,
+    `draw_y_inverted`, `peaks_point_down` -- so nothing here guesses a
+    default for a missing attribute.
+    """
+
     def __init__(self, core):
         super().__init__(core)
         self.title = core.fname
         self._cv_density_scale = 1.0
         self._cv_axis_base = 1.0
         self._cv_axis_exp = 0
-        self.__override_cv_density_label()
-        self.meta = self.__compose()
+        self._override_cv_density_label()
+        self.meta = self._compose()
 
-    def __cv_display_info(self):
+    def _cv_display_info(self):
         if not self._technique().cyclic_voltammetry:
             return None
 
-        params = self.core.params if hasattr(self.core, 'params') else {}
+        params = self.core.params
 
         cv_state = (
             params.get('cyclicvoltaSt')
@@ -66,7 +75,7 @@ class CurveComposer(BaseComposer):
         if isinstance(cv_state, str):
             try:
                 cv_state = json.loads(cv_state)
-            except Exception:
+            except ValueError:
                 cv_state = {}
 
         axis_display = cv_state.get('axisDisplay') or {}
@@ -74,7 +83,7 @@ class CurveComposer(BaseComposer):
         if isinstance(cv_display, str):
             try:
                 cv_display = json.loads(cv_display)
-            except Exception:
+            except ValueError:
                 cv_display = None
 
         return {
@@ -84,9 +93,9 @@ class CurveComposer(BaseComposer):
             'use_current_density': cv_state.get('useCurrentDensity'),
         }
 
-    def __override_cv_density_label(self):
+    def _override_cv_density_label(self):
         try:
-            info = self.__cv_display_info()
+            info = self._cv_display_info()
             if not info:
                 return
             axis_display = info.get('axis_display') or {}
@@ -109,10 +118,10 @@ class CurveComposer(BaseComposer):
                         self.core.label['y'] = f"Current density ({y_label}/{area_unit})"
                 else:
                     self.core.label['y'] = y_label
-        except Exception:
+        except (AttributeError, TypeError):
             pass
 
-    def __header_base(self):
+    def _header_base(self):
         return [
             '\n',
             TEXT_SPECTRUM_ORIG,
@@ -125,19 +134,19 @@ class CurveComposer(BaseComposer):
             f"##OWNER={extrac_dic(self.core, 'OWNER')}\n",
         ]
 
-    def __calc_nucleus_by_boundary(self):
+    def _calc_nucleus_by_boundary(self):
         delta = self.core.boundary['x']['max'] - self.core.boundary['x']['min']
         nucleus = '^1H' if abs(delta) < 40.0 else '^13C'
         return nucleus
 
-    def __get_nucleus(self):
+    def _get_nucleus(self):
         nuc_orig = extrac_dic(self.core, '.OBSERVENUCLEUS')
         nuc_modf = re.sub('[^A-Za-z0-9]+', '', nuc_orig).lower()
         is_valid = ('13c' in nuc_modf) or ('1h' in nuc_modf) or ('19f' in nuc_modf) or ('31p' in nuc_modf) or ('15n' in nuc_modf) or ('29si' in nuc_modf)   # noqa: E501
-        nucleus = nuc_orig if is_valid else self.__calc_nucleus_by_boundary()
+        nucleus = nuc_orig if is_valid else self._calc_nucleus_by_boundary()
         return nucleus
 
-    def __header_nmr(self):
+    def _header_nmr(self):
         header_lines = []
 
         # Append each line only if the extracted value is not empty
@@ -145,7 +154,7 @@ class CurveComposer(BaseComposer):
         if observe_frequency:
             header_lines.append(f'##.OBSERVE FREQUENCY={observe_frequency}\n')
 
-        observe_nucleus = self.__get_nucleus()
+        observe_nucleus = self._get_nucleus()
         if observe_nucleus:
             header_lines.append(f'##.OBSERVE NUCLEUS={observe_nucleus}\n')
 
@@ -167,7 +176,7 @@ class CurveComposer(BaseComposer):
 
         return header_lines
 
-    def __header_params(self):
+    def _header_params(self):
         return [
             f"##XUNITS={self.core.label['x']}\n",
             f"##YUNITS={self.core.label['y']}\n",
@@ -179,9 +188,9 @@ class CurveComposer(BaseComposer):
             f"##MAXY={self.core.boundary['y']['max']}\n",
             f"##MINX={self.core.boundary['x']['min']}\n",
             f"##MINY={self.core.boundary['y']['min']}\n"
-        ] + self.__header_processing()
+        ] + self._header_processing()
 
-    def __header_processing(self):
+    def _header_processing(self):
         """What the client asked us to do to the signal, if anything.
 
         Emitted only when asked for: absence means the instruction was not
@@ -190,66 +199,66 @@ class CurveComposer(BaseComposer):
         lines = []
         # transmittance_recorded alone: a conversion on this request sets
         # both, so the second was never the one that answered.
-        if getattr(self.core, 'transmittance_recorded', False):
+        if self.core.transmittance_recorded:
             lines.append('##$CSTRANSMITTANCE=true\n')
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             lines.append('##$CSINVERTY=true\n')
         return lines
 
-    def __gen_headers_spectrum_orig(self):
+    def _gen_headers_spectrum_orig(self):
         if self._technique().em_wave or not self._technique().nmr_headers:
-            return self.__header_base() + self.__header_params()
+            return self._header_base() + self._header_params()
         else:
-            return self.__header_base() + \
-                self.__header_nmr() + self.__header_params()
+            return self._header_base() + \
+                self._header_nmr() + self._header_params()
 
-    def __gen_headers_im(self):
+    def _gen_headers_im(self):
         return [
             '$$ === CHEMSPECTRA INTEGRALS AND MULTIPLETS ===\n',
         ]
 
-    def __gen_headers_integration(self):
+    def _gen_headers_integration(self):
         return [
             '##$OBSERVEDINTEGRALS= (X Y Z)\n',
         ]
 
-    def __gen_headers_integration_groups(self):
+    def _gen_headers_integration_groups(self):
         return [
             '##$OBSERVEDINTEGRALSGROUPS= (X Y)\n',
         ]
 
-    def __gen_headers_csit_factor(self):
+    def _gen_headers_csit_factor(self):
         return [
             '##$CSITFACTOR=\n',
         ]
 
-    def __gen_headers_csit_area(self):
+    def _gen_headers_csit_area(self):
         return [
             '##$CSITAREA=\n',
         ]
 
-    def __gen_headers_mpy_integ(self):
+    def _gen_headers_mpy_integ(self):
         return [
             '##$OBSERVEDMULTIPLETS=\n',
         ]
 
-    def __gen_headers_mpy_peaks(self):
+    def _gen_headers_mpy_peaks(self):
         return [
             '##$OBSERVEDMULTIPLETSPEAKS=\n',
         ]
 
-    def __gen_header_simulation(self):
+    def _gen_header_simulation(self):
         return [
             '$$ === CHEMSPECTRA SIMULATION ===\n',
             '##$CSSIMULATIONPEAKS=\n',
         ]
 
-    def __gen_header_cyclic_voltammetry(self):
+    def _gen_header_cyclic_voltammetry(self):
         return [
             '$$ === CHEMSPECTRA CYCLIC VOLTAMMETRY ===\n',
         ]
 
-    def __gen_header_sec(self):
+    def _gen_header_sec(self):
         core_dic = self.core.dic
         sec_data_key = ['MN', 'MW', 'MP', 'D']
         result = []
@@ -259,7 +268,7 @@ class CurveComposer(BaseComposer):
             result.append(key_str)
         return result
 
-    def __gen_header_user_input_meta_data(self):
+    def _gen_header_user_input_meta_data(self):
         if self._technique().dsc_metadata:
             dsc_meta_data = self.core.params.get('dsc_meta_data', None)
             melting_point, tg_value = '', ''
@@ -277,14 +286,14 @@ class CurveComposer(BaseComposer):
             ]
         return []
 
-    def __get_xy_of_peak(self, peak):
+    def _get_xy_of_peak(self, peak):
         if peak is None:
             return '', ''
         x = peak['x'] or ''
         y = peak['y'] or ''
         return x, y
 
-    def __gen_cyclic_voltammetry_medadata(self):
+    def _gen_cyclic_voltammetry_medadata(self):
         meta = []
         scan_rate = self.core.dic.get('SCANRATE', [0.1])[0]
         x_values = self.core.xs
@@ -292,11 +301,9 @@ class CurveComposer(BaseComposer):
         if len(x_values) > 2:
             spectrum_direction = 'NEGATIVE' if x_values[0] > x_values[1] else 'POSITIVE'
 
-        cv_params = {}
-        if hasattr(self.core, 'params'):
-            cv_params = self.core.params.get('cyclicvolta', {}) or {}
-            if isinstance(cv_params, str):
-                cv_params = json.loads(cv_params)
+        cv_params = self.core.params.get('cyclicvolta', {}) or {}
+        if isinstance(cv_params, str):
+            cv_params = json.loads(cv_params)
 
         area_value = cv_params.get('areaValue', '')
         area_unit = cv_params.get('areaUnit', '')
@@ -309,12 +316,12 @@ class CurveComposer(BaseComposer):
         meta.append(f"##$CSCURRENTMODE={'DENSITY' if use_current_density else 'CURRENT'}\n")
         return meta
 
-    def __gen_cyclic_voltammetry_data_peaks(self):
+    def _gen_cyclic_voltammetry_data_peaks(self):
         content = ['##$CSCYCLICVOLTAMMETRYDATA=\n']
         if self._technique().cyclic_voltammetry:
             listMaxMinPeaks = self.core.max_min_peaks_table
-            if self.core.params['list_max_min_peaks'] is not None:
-                listMaxMinPeaks = self.core.params['list_max_min_peaks']
+            if self.core.params.list_max_min_peaks is not None:
+                listMaxMinPeaks = self.core.params.list_max_min_peaks
 
             x_max = np.max(self.core.xs)
             arr_max_x_indices = np.where(self.core.xs == x_max)
@@ -329,8 +336,8 @@ class CurveComposer(BaseComposer):
                     max_peak = peak['max']
                 if 'min' in peak:
                     min_peak = peak['min']
-                x_max_peak, y_max_peak = self.__get_xy_of_peak(max_peak)
-                x_min_peak, y_min_peak = self.__get_xy_of_peak(min_peak)
+                x_max_peak, y_max_peak = self._get_xy_of_peak(max_peak)
+                x_min_peak, y_min_peak = self._get_xy_of_peak(min_peak)
 
                 x_pecker = ''
                 if 'pecker' in peak and peak['pecker'] is not None:
@@ -366,41 +373,41 @@ class CurveComposer(BaseComposer):
 
         return content
 
-    def __compose(self):
+    def _compose(self):
         meta = []
-        meta.extend(self.__gen_headers_spectrum_orig())
+        meta.extend(self._gen_headers_spectrum_orig())
         if self._technique().sec_headers:
-            meta.extend(self.__gen_header_sec())
-        meta.extend(self.__gen_header_user_input_meta_data())
+            meta.extend(self._gen_header_sec())
+        meta.extend(self._gen_header_user_input_meta_data())
         meta.extend(self.gen_spectrum_orig())
-        meta.extend(self.__gen_headers_im())
+        meta.extend(self._gen_headers_im())
         integration_info = self.gen_integration_info()
         if integration_info:
-            meta.extend(self.__gen_headers_integration())
+            meta.extend(self._gen_headers_integration())
             meta.extend(integration_info)
         integration_groups = self.gen_integration_groups_info()
         if integration_groups:
-            meta.extend(self.__gen_headers_integration_groups())
+            meta.extend(self._gen_headers_integration_groups())
             meta.extend(integration_groups)
         csit_factor = self.gen_csit_factor_info()
         if csit_factor:
-            meta.extend(self.__gen_headers_csit_factor())
+            meta.extend(self._gen_headers_csit_factor())
             meta.extend(csit_factor)
         csit_area = self.gen_csit_area_info()
         if csit_area:
-            meta.extend(self.__gen_headers_csit_area())
+            meta.extend(self._gen_headers_csit_area())
             meta.extend(csit_area)
         if self._technique().multiplicity:
-            meta.extend(self.__gen_headers_mpy_integ())
+            meta.extend(self._gen_headers_mpy_integ())
             meta.extend(self.gen_mpy_integ_info())
-            meta.extend(self.__gen_headers_mpy_peaks())
+            meta.extend(self._gen_headers_mpy_peaks())
             meta.extend(self.gen_mpy_peaks_info())
-        meta.extend(self.__gen_header_simulation())
+        meta.extend(self._gen_header_simulation())
         meta.extend(self.gen_simulation_info())
         if self._technique().cyclic_voltammetry:
-            meta.extend(self.__gen_header_cyclic_voltammetry())
-            meta.extend(self.__gen_cyclic_voltammetry_medadata())
-            meta.extend(self.__gen_cyclic_voltammetry_data_peaks())
+            meta.extend(self._gen_header_cyclic_voltammetry())
+            meta.extend(self._gen_cyclic_voltammetry_medadata())
+            meta.extend(self._gen_cyclic_voltammetry_data_peaks())
         meta.extend(self.gen_ending())
 
         meta.extend(self.gen_headers_peaktable_edit())
@@ -418,10 +425,10 @@ class CurveComposer(BaseComposer):
         # the body turned out to have
         return self.gen_headers_root(self.count_child_blocks(meta)) + meta
 
-    def __plt_nbins(self):
+    def _plt_nbins(self):
         return 20
 
-    def __label_headroom(self):
+    def _label_headroom(self):
         """How far above the trace the plot extends, for the peak labels.
 
         Upward bands carry their labels above the trace and need the room;
@@ -430,12 +437,9 @@ class CurveComposer(BaseComposer):
         absorbance got a dip's 1.1 and clipped its labels, and a UV/VIS trace
         converted to %T got the reverse.
         """
-        points_down = getattr(self.core, 'peaks_point_down', None)
-        if points_down is None:
-            points_down = self._technique().peaks_inverted
-        return 1.1 if points_down else 1.5
+        return 1.1 if self.core.peaks_point_down else 1.5
 
-    def __fakto(self):
+    def _fakto(self):
         """Which way the peak marker points, on screen.
 
         It follows the picker, so a marker cannot sit on the opposite side
@@ -447,14 +451,12 @@ class CurveComposer(BaseComposer):
         a Path in points, which the flip does not touch. It kept pointing
         the way it had, straight into the body of the peak.
         """
-        points_down = getattr(self.core, 'peaks_point_down', None)
-        if points_down is None:
-            points_down = 'INFRARED' == self.core.typ
-        if getattr(self.core, 'draw_y_inverted', False):
+        points_down = self.core.peaks_point_down
+        if self.core.draw_y_inverted:
             points_down = not points_down
         return -1 if points_down else 1
 
-    def __rotated_anchor(self):
+    def _rotated_anchor(self):
         """`ha`/`va` for the rotated data labels, the way the viewport shows
         them.
 
@@ -472,11 +474,11 @@ class CurveComposer(BaseComposer):
         y axis, not the x -- so `va` stays `top` and the label keeps its side
         of its own centre line. This is the defect the integral label had.
         """
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             return {'ha': 'left', 'va': 'top'}
         return {'ha': 'right', 'va': 'top'}
 
-    def __integral_anchor(self):
+    def _integral_anchor(self):
         """The same, for the integral value label, which carried no `va` at
         all and so used matplotlib's `baseline`.
 
@@ -485,11 +487,11 @@ class CurveComposer(BaseComposer):
         upright preview, which is the common case and nothing to do with
         inversion.
         """
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             return {'ha': 'left'}
         return {'ha': 'right'}
 
-    def __label_offset(self, points):
+    def _label_offset(self, points):
         """A label offset in points, the way the viewport shows it.
 
         The annotations sit beyond the peak in *data* space, which the
@@ -498,7 +500,7 @@ class CurveComposer(BaseComposer):
         Unflipped, that nudge pulled every label back over the peak it
         names.
         """
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             return (0, -points)
         return (0, points)
 
@@ -511,7 +513,7 @@ class CurveComposer(BaseComposer):
         `calc_mpy_center` divides by the peak count.
         """
         refShift = self.refShift
-        integration = self.core.params['integration']
+        integration = self.core.params.integration
         from_file = (not integration.get('edited')
                      and 'originStack' not in integration)
         if len(self.all_itgs) == 0 and len(self.core.itg_table) > 0 and from_file:
@@ -569,7 +571,80 @@ class CurveComposer(BaseComposer):
                     'area': 1.0,
                 })
 
-    def plot_overlays(self, ax, y_values=None, adjust_xlim=True):  # noqa: C901
+    def _peak_markers(self):
+        """`(peak marker, reference marker)`: a tick above the peak, and the
+        same tick with a circle for a CV reference pair."""
+        faktor = self._fakto()
+        path_data = [
+            (mpath.Path.MOVETO, (0, faktor * 5)),
+            (mpath.Path.LINETO, (0, faktor * 20)),
+        ]
+        codes, verts = zip(*path_data, strict=True)
+        marker = mpath.Path(verts, codes)
+
+        circle = mpath.Path.unit_circle()
+        cirle_verts = np.concatenate([circle.vertices, verts])
+        cirle_codes = np.concatenate([circle.codes, codes])
+        cut_star_marker = mpath.Path(cirle_verts, cirle_codes)
+        return marker, cut_star_marker
+
+    def _cv_peaks(self, ax, h):
+        """The CV max/min pairs, as `(x, y)` lists of peaks, peckers and the
+        reference pair, scaled for display; each peak and reference labelled
+        with its values."""
+        display_scale = getattr(self, '_cv_density_scale', 1.0)
+        x_peaks, y_peaks = [], []
+        x_peckers, y_peckers = [], []
+        x_peaks_ref, y_peaks_ref = [], []
+        for peak in self.core.params.list_max_min_peaks or []:
+            x_max_peak, y_max_peak = self._get_xy_of_peak(peak.get('max'))
+            x_min_peak, y_min_peak = self._get_xy_of_peak(peak.get('min'))
+            if x_max_peak == '' and x_min_peak == '':
+                # ignore if missing both max and min peak
+                continue
+            if x_max_peak == '' and y_max_peak == '':
+                x_peaks.append(x_min_peak)
+                y_peaks.append(y_min_peak)
+            elif x_min_peak == '' and y_min_peak == '':
+                x_peaks.append(x_max_peak)
+                y_peaks.append(y_max_peak)
+            elif peak.get('isRef', False):
+                x_peaks_ref.extend([x_max_peak, x_min_peak])
+                y_peaks_ref.extend([y_max_peak, y_min_peak])
+            else:
+                x_peaks.extend([x_max_peak, x_min_peak])
+                y_peaks.extend([y_max_peak, y_min_peak])
+
+            if peak.get('pecker') is not None:
+                x_peckers.append(peak['pecker']['x'])
+                y_peckers.append(peak['pecker']['y'])
+
+        if display_scale != 1.0:
+            y_peaks = [y * display_scale for y in y_peaks]
+            y_peckers = [y * display_scale for y in y_peckers]
+            y_peaks_ref = [y * display_scale for y in y_peaks_ref]
+
+        # display the x and y value of each peak, the reference pair too
+        for xs_, ys_ in ((x_peaks, y_peaks), (x_peaks_ref, y_peaks_ref)):
+            for x_pos, y_peak in zip(xs_, ys_, strict=False):
+                peak_label = f'x: {x_pos:.2e}\ny: {y_peak:.2e}'
+                ax.text(x_pos, y_peak + h * 0.1, peak_label)
+        return x_peaks, y_peaks, x_peckers, y_peckers, x_peaks_ref, y_peaks_ref
+
+    def _draw_multiplets(self, ax, refShift, y_min, h):
+        """Each multiplet's extent, centre and type, below the trace."""
+        mpy_h = y_min - h * 0.03
+        for mpy in self.mpys:
+            xL, xU, typ = mpy['xExtent']['xL'] - refShift, mpy['xExtent']['xU'] - refShift, mpy['mpyType']    # noqa: E501
+            ax.plot([xL, xU], [mpy_h, mpy_h], color='#DA70D6')
+            ax.plot([xL, xL], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
+            ax.plot([xU, xU], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
+            ax.text((xL + xU) / 2, mpy_h - h * 0.01, f"{calc_mpy_center(mpy['peaks'], refShift, typ):0.3f} ({typ})", color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self._rotated_anchor())  # noqa: E501
+            for p in mpy['peaks']:
+                x = p['x'] - refShift
+                ax.plot([x, x], [mpy_h, mpy_h + h * 0.02], color='#DA70D6')
+
+    def plot_overlays(self, ax, y_values=None, adjust_xlim=True):
         """Draw this spectrum's annotations onto the current figure.
 
         Peaks, cyclic voltammetry max/min pairs, integrals, multiplets and
@@ -587,18 +662,7 @@ class CurveComposer(BaseComposer):
         w = self.core.boundary['x']['max'] - self.core.boundary['x']['min']
 
         # PLOT peaks
-        faktor = self.__fakto()
-        path_data = [
-            (mpath.Path.MOVETO, (0, faktor * 5)),
-            (mpath.Path.LINETO, (0, faktor * 20)),
-        ]
-        codes, verts = zip(*path_data, strict=True)
-        marker = mpath.Path(verts, codes)
-
-        circle = mpath.Path.unit_circle()
-        cirle_verts = np.concatenate([circle.vertices, verts])
-        cirle_codes = np.concatenate([circle.codes, codes])
-        cut_star_marker = mpath.Path(cirle_verts, cirle_codes)
+        marker, cut_star_marker = self._peak_markers()
 
         x_peaks, y_peaks = [], []
         if self.core.edit_peaks:
@@ -611,41 +675,8 @@ class CurveComposer(BaseComposer):
         x_peckers, y_peckers = [], []
         x_peaks_ref, y_peaks_ref = [], []
         if self._technique().cyclic_voltammetry:
-            display_scale = getattr(self, '_cv_density_scale', 1.0)
-            x_peaks, y_peaks = [], []
-            for peak in self.core.params['list_max_min_peaks'] or []:
-                x_max_peak, y_max_peak = self.__get_xy_of_peak(peak.get('max'))
-                x_min_peak, y_min_peak = self.__get_xy_of_peak(peak.get('min'))
-                if x_max_peak == '' and x_min_peak == '':
-                    # ignore if missing both max and min peak
-                    continue
-                if x_max_peak == '' and y_max_peak == '':
-                    x_peaks.append(x_min_peak)
-                    y_peaks.append(y_min_peak)
-                elif x_min_peak == '' and y_min_peak == '':
-                    x_peaks.append(x_max_peak)
-                    y_peaks.append(y_max_peak)
-                elif peak.get('isRef', False):
-                    x_peaks_ref.extend([x_max_peak, x_min_peak])
-                    y_peaks_ref.extend([y_max_peak, y_min_peak])
-                else:
-                    x_peaks.extend([x_max_peak, x_min_peak])
-                    y_peaks.extend([y_max_peak, y_min_peak])
-
-                if peak.get('pecker') is not None:
-                    x_peckers.append(peak['pecker']['x'])
-                    y_peckers.append(peak['pecker']['y'])
-
-            if display_scale != 1.0:
-                y_peaks = [y * display_scale for y in y_peaks]
-                y_peckers = [y * display_scale for y in y_peckers]
-                y_peaks_ref = [y * display_scale for y in y_peaks_ref]
-
-            # display the x and y value of each peak, the reference pair too
-            for xs_, ys_ in ((x_peaks, y_peaks), (x_peaks_ref, y_peaks_ref)):
-                for x_pos, y_peak in zip(xs_, ys_, strict=False):
-                    peak_label = f'x: {x_pos:.2e}\ny: {y_peak:.2e}'
-                    ax.text(x_pos, y_peak + h * 0.1, peak_label)
+            (x_peaks, y_peaks, x_peckers, y_peckers,
+             x_peaks_ref, y_peaks_ref) = self._cv_peaks(ax, h)
 
         if x_peaks:
             ax.plot(x_peaks, y_peaks, 'r', ls='', marker=marker, markersize=50)
@@ -660,26 +691,17 @@ class CurveComposer(BaseComposer):
         itg_value_position_y = y_min - h * 0.25
         if len(self.mpys) == 0:
             itg_value_position_y = y_min - h * 0.05
-        y_boundary_max = self.__draw_integrals(ax, refShift, refArea, y_max, h, itg_value_position_y)
+        y_boundary_max = self._draw_integrals(ax, refShift, refArea, y_max, h, itg_value_position_y)
         y_boundary_min = itg_value_position_y - h * 0.1
 
         # ----- PLOT multiplicity (NMR only) -----
         if self._technique().multiplicity:
-            mpy_h = y_min - h * 0.03
-            for mpy in self.mpys:
-                xL, xU, typ = mpy['xExtent']['xL'] - refShift, mpy['xExtent']['xU'] - refShift, mpy['mpyType']    # noqa: E501
-                ax.plot([xL, xU], [mpy_h, mpy_h], color='#DA70D6')
-                ax.plot([xL, xL], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
-                ax.plot([xU, xU], [mpy_h + h * 0.01, mpy_h - h * 0.01], color='#DA70D6')   # noqa: E501
-                ax.text((xL + xU) / 2, mpy_h - h * 0.01, f"{calc_mpy_center(mpy['peaks'], refShift, typ):0.3f} ({typ})", color='#DA70D6', size=7, rotation=90., rotation_mode='anchor', **self.__rotated_anchor())  # noqa: E501
-                for p in mpy['peaks']:
-                    x = p['x'] - refShift
-                    ax.plot([x, x], [mpy_h, mpy_h + h * 0.02], color='#DA70D6')
+            self._draw_multiplets(ax, refShift, y_min, h)
 
-        self.__generate_info_box(ax)
-        y_boundary_max = self.__draw_peaks(
+        self._generate_info_box(ax)
+        y_boundary_max = self._draw_peaks(
             ax, x_peaks, y_peaks, h, w,
-            y_boundary_max * self.__label_headroom(),
+            y_boundary_max * self._label_headroom(),
             adjust_xlim=adjust_xlim,
         )
         return y_boundary_min, y_boundary_max
@@ -690,34 +712,34 @@ class CurveComposer(BaseComposer):
         technique = self._technique()
 
         self._cv_density_scale = (
-            self.__cv_display_scale() if technique.cyclic_voltammetry else 1.0)
+            self._cv_display_scale() if technique.cyclic_voltammetry else 1.0)
         y_values = self.core.ys
         if technique.cyclic_voltammetry and self._cv_density_scale != 1.0:
             y_values = self.core.ys * self._cv_density_scale
 
         ax.plot(self.core.xs, y_values)
-        self.__orient_x(ax)
+        self._orient_x(ax)
         y_boundary_min, y_boundary_max = self.plot_overlays(ax, y_values)
-        self.__label_axes(ax)
-        ax.locator_params(nbins=self.__plt_nbins())
+        self._label_axes(ax)
+        ax.locator_params(nbins=self._plt_nbins())
         ax.grid(False)
-        self.__orient_y(ax, y_boundary_min, y_boundary_max)
-        self.__format_y_ticks(ax, y_boundary_min, y_boundary_max)
+        self._orient_y(ax, y_boundary_min, y_boundary_max)
+        self._format_y_ticks(ax, y_boundary_min, y_boundary_max)
         return save_png(fig)
 
-    def __cv_display_scale(self):
+    def _cv_display_scale(self):
         """The y scale factor the editor's CV display applies; 1 if none."""
-        cv_info = self.__cv_display_info()
+        cv_info = self._cv_display_info()
         if not cv_info:
             return 1.0
         cv_display = cv_info.get('cv_display') or {}
         scale = cv_display.get('yScaleFactor', 1.0) if isinstance(cv_display, dict) else 1.0
         try:
             return float(scale)
-        except Exception:
+        except (TypeError, ValueError):
             return 1.0
 
-    def __orient_x(self, ax):
+    def _orient_x(self, ax):
         # high -> low is the NMR/IR convention; every other technique reads
         # forward. This was a twelve-flag or-chain that had to be extended by
         # hand for each new technique -- and was not, which is how DSC and
@@ -730,28 +752,28 @@ class CurveComposer(BaseComposer):
         else:
             ax.set_xlim(x_min, x_max)
 
-    def __label_axes(self, ax):
+    def _label_axes(self, ax):
         if self._technique().x_axis == 'xrd':
-            wave_length = self.core.params['waveLength']
+            wave_length = self.core.params.wave_length
             label = f"X ({self.core.label['x']}), WL={wave_length['value']} {wave_length['unit']}"
             ax.set_xlabel(label, fontsize=18)
         else:
-            ax.set_xlabel(self.__x_label(), fontsize=18)
-        ax.set_ylabel(self.__y_label(), fontsize=18)
+            ax.set_xlabel(self._x_label(), fontsize=18)
+        ax.set_ylabel(self._y_label(), fontsize=18)
 
-    def __orient_y(self, ax, y_boundary_min, y_boundary_max):
+    def _orient_y(self, ax, y_boundary_min, y_boundary_max):
         # Drawn the other way up when asked. The data is untouched, so the
         # axis ticks and the peak table still read in the units the file
         # declares -- this only changes which end of the plot is at the top.
         # Standard practice where the convention is regional or the signal is
         # a dip: DSC exo-up against exo-down, cyclic voltammetry's IUPAC
         # against Texas sign, indirect photometric HPLC.
-        if getattr(self.core, 'draw_y_inverted', False):
+        if self.core.draw_y_inverted:
             ax.set_ylim(y_boundary_max, y_boundary_min)
         else:
             ax.set_ylim(y_boundary_min, y_boundary_max)
 
-    def __format_y_ticks(self, ax, y_boundary_min, y_boundary_max):
+    def _format_y_ticks(self, ax, y_boundary_min, y_boundary_max):
         if self._technique().cyclic_voltammetry:
             # in a power of ten taken from the drawn range, overlays included
             self._cv_axis_exp = power_of_ten(
@@ -766,7 +788,7 @@ class CurveComposer(BaseComposer):
             ax.yaxis.set_major_formatter(fmt)
     
 
-    def __x_label(self):
+    def _x_label(self):
         style = self._technique().x_axis
         if style == 'raw':
             return f"{self.core.label['x']}"
@@ -774,7 +796,7 @@ class CurveComposer(BaseComposer):
             return f"Chemical shift ({self.core.label['x'].lower()})"
         return f"X ({self.core.label['x']})"
 
-    def __y_label(self):
+    def _y_label(self):
         style = self._technique().y_axis
         if style == 'raw':
             return f"{self.core.label['y']}"
@@ -782,22 +804,22 @@ class CurveComposer(BaseComposer):
             return f"Intensity ({self.core.label['y'].lower()})"
         return f"Y ({self.core.label['y']})"
 
-    def __uses_auc_drawing(self):
+    def _uses_auc_drawing(self):
         return self._technique().visual_split
 
-    def __baseline_y_at(self, x, x_left, y_left, x_right, y_right):
+    def _baseline_y_at(self, x, x_left, y_left, x_right, y_right):
         if x_right == x_left:
             return y_left
         slope = cal_slope(x_left, y_left, x_right, y_right)
         return slope * (x - x_left) + y_left
 
-    def __y_on_curve_at(self, x, xs, ys):
+    def _y_on_curve_at(self, x, xs, ys):
         if len(xs) == 0:
             return 0
         idx = int(np.argmin(np.abs(xs - x)))
         return ys[idx]
 
-    def __draw_hplc_auc_region(self, ax, xL, xU, split_xs=None):
+    def _draw_hplc_auc_region(self, ax, xL, xU, split_xs=None):
         iL, iU = get_curve_endpoint(self.core.xs, self.core.ys, xL, xU)
         cxs = self.core.xs[iL:iU]
         cys = self.core.ys[iL:iU]
@@ -811,17 +833,17 @@ class CurveComposer(BaseComposer):
         for x_split in (split_xs or []):
             if x_split <= xL or x_split >= xU:
                 continue
-            baseline_y = self.__baseline_y_at(x_split, cxs[0], cys[0], cxs[-1], cys[-1])
-            curve_y = self.__y_on_curve_at(x_split, cxs, cys)
+            baseline_y = self._baseline_y_at(x_split, cxs[0], cys[0], cxs[-1], cys[-1])
+            curve_y = self._y_on_curve_at(x_split, cxs, cys)
             y_lo, y_hi = sorted([baseline_y, curve_y])
             ax.plot(
                 [x_split, x_split], [y_lo, y_hi],
                 color='#FF0000', linewidth=1.5, solid_capstyle='butt',
             )
 
-    def __draw_integrals(self, ax, refShift, refArea, y_max, h, itg_value_position_y):
+    def _draw_integrals(self, ax, refShift, refArea, y_max, h, itg_value_position_y):
         y_boundary_max = y_max
-        if self.__uses_auc_drawing():
+        if self._uses_auc_drawing():
             draw_groups = group_visual_splits(self.all_itgs, ref_shift=refShift)
         else:
             draw_groups = [
@@ -834,8 +856,8 @@ class CurveComposer(BaseComposer):
             xL = items[0]['xL'] - refShift
             xU = items[-1]['xU'] - refShift
 
-            if self.__uses_auc_drawing():
-                self.__draw_hplc_auc_region(ax, xL, xU, split_xs)
+            if self._uses_auc_drawing():
+                self._draw_hplc_auc_region(ax, xL, xU, split_xs)
                 continue
 
             ks = calc_ks(self.core.ys, y_max, h)
@@ -850,20 +872,20 @@ class CurveComposer(BaseComposer):
                 ax.plot([itg_xL, itg_xU], [itg_value_position_y, itg_value_position_y], color='#228B22')
                 ax.plot([itg_xL, itg_xL], [itg_value_position_y + h * 0.01, itg_value_position_y - h * 0.01], color='#228B22')   # noqa: E501
                 ax.plot([itg_xU, itg_xU], [itg_value_position_y + h * 0.01, itg_value_position_y - h * 0.01], color='#228B22')   # noqa: E501
-                ax.text((itg_xL + itg_xU) / 2, itg_value_position_y - h * 0.01, f'{itg_area:0.2f}', color='#228B22', rotation_mode='anchor', size=7, rotation=90., **self.__integral_anchor())   # noqa: E501
+                ax.text((itg_xL + itg_xU) / 2, itg_value_position_y - h * 0.01, f'{itg_area:0.2f}', color='#228B22', rotation_mode='anchor', size=7, rotation=90., **self._integral_anchor())   # noqa: E501
 
             cys = (ks[iL:iU] - ref) * 1.5 + h * 0.15
             ax.plot(cxs, cys, color='#228B22')
             try:
                 cys_max = np.max(cys)
                 y_boundary_max = max(y_boundary_max, cys_max + h * 0.1)
-            except Exception:
+            except ValueError:
                 pass
 
         return y_boundary_max
         
 
-    def __draw_peaks(self, ax, x_peaks, y_peaks, h, w, y_boundary_max, adjust_xlim=True):
+    def _draw_peaks(self, ax, x_peaks, y_peaks, h, w, y_boundary_max, adjust_xlim=True):
         if not self._technique().peak_annotation or len(x_peaks) == 0:
             return y_boundary_max
 
@@ -925,7 +947,7 @@ class CurveComposer(BaseComposer):
 
                     ax.annotate(peak_label,
                         xy=(gap_value + x_text, max_current_group  + h * 0.11), xycoords='data',
-                        xytext=self.__label_offset(12), textcoords='offset points',
+                        xytext=self._label_offset(12), textcoords='offset points',
                         arrowprops=dict(arrowstyle="-", linewidth=0.2),
                         rotation=90, size=6)
 
@@ -937,7 +959,7 @@ class CurveComposer(BaseComposer):
                 peak_label = x_float
                 ax.annotate(peak_label,
                     xy=(x_pos, y_pos), xycoords='data',
-                    xytext=self.__label_offset(20), textcoords='offset points',
+                    xytext=self._label_offset(20), textcoords='offset points',
                     arrowprops=dict(arrowstyle="-", linewidth=0.2),
                     rotation=90, size=6)
 
@@ -961,7 +983,7 @@ class CurveComposer(BaseComposer):
         return y_boundary_max
 
 
-    def __generate_info_box(self, ax):
+    def _generate_info_box(self, ax):
         if not self._technique().info_box:
             return
         core_dic = self.core.dic
@@ -994,7 +1016,7 @@ class CurveComposer(BaseComposer):
         ax.text(0.05, 0.95, info_str, fontsize=14, verticalalignment='top', bbox=props, transform=ax.transAxes)
 
 
-    def __prepare_metadata_info_for_csv(self, csv_writer: csv.DictWriter):
+    def _prepare_metadata_info_for_csv(self, csv_writer: csv.DictWriter):
         csv_writer.writerow({
             'Anodic E(V)': 'Measurement type',
             'Cathodic E(V)': 'Cyclic Voltammetry',
@@ -1028,14 +1050,14 @@ class CurveComposer(BaseComposer):
         tf_csv.seek(0)
 
         listMaxMinPeaks = self.core.max_min_peaks_table
-        if self.core.params['list_max_min_peaks'] is not None:
-            listMaxMinPeaks = self.core.params['list_max_min_peaks']
+        if self.core.params.list_max_min_peaks is not None:
+            listMaxMinPeaks = self.core.params.list_max_min_peaks
 
         with open(tf_csv.name, 'w', newline='', encoding='utf-8') as csvfile:
             fieldnames = ['Anodic E(V)', 'Anodic I(A)', 'Cathodic E(V)', 'Cathodic I(A)', 'I lambda0(A)', 'I ratio', 'E1/2(V)', 'Delta Ep(mV)']
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
 
-            self.__prepare_metadata_info_for_csv(writer)
+            self._prepare_metadata_info_for_csv(writer)
 
             writer.writeheader()
 
@@ -1054,8 +1076,8 @@ class CurveComposer(BaseComposer):
                     min_peak = peak['min']
                 if 'e12' in peak:
                     e12 = peak['e12']
-                x_max_peak, y_max_peak = self.__get_xy_of_peak(max_peak)
-                x_min_peak, y_min_peak = self.__get_xy_of_peak(min_peak)
+                x_max_peak, y_max_peak = self._get_xy_of_peak(max_peak)
+                x_min_peak, y_min_peak = self._get_xy_of_peak(min_peak)
 
                 if (x_max_peak == '' and x_min_peak == ''):
                     # ignore if missing both max and min peak

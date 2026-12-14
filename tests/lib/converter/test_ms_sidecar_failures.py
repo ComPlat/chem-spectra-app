@@ -178,14 +178,14 @@ def test_a_failed_conversion_leaves_nothing_behind(monkeypatch):
 
     captured = {}
     from chem_spectra.lib.converter import msconvert as ms_module
-    original = ms_module.MSConverter._MSConverter__mk_dir
+    original = ms_module.MSConverter._mk_dir
 
     def remember(self):
         target_dir, hash_str = original(self)
         captured['dir'] = target_dir
         return target_dir, hash_str
 
-    monkeypatch.setattr(ms_module.MSConverter, '_MSConverter__mk_dir', remember)
+    monkeypatch.setattr(ms_module.MSConverter, '_mk_dir', remember)
 
     upload, handle = _upload(RAW)
     try:

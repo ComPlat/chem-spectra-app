@@ -130,7 +130,7 @@ class FileTablesMixin:
         if not self.technique.cyclic_voltammetry:
             return
         
-        cyclicvolta_data = self.params['cyclicvolta']
-        current_jcamp_idx = self.params['jcamp_idx']
+        cyclicvolta_data = self.params.cyclicvolta
+        current_jcamp_idx = self.params.jcamp_idx
         offset = cal_cyclic_volta_shift_prev_offset_at_index(cyclicvolta_data, current_jcamp_idx)
         self.xs = np.array([x - offset for x in self.xs])

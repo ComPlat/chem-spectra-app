@@ -483,3 +483,42 @@ def test_the_acetonitrile_nitrile_can_be_the_reference():
     assert _acetonitrile(
         {'ref_name': 'Acetonitrile-d3 (s)', 'ref_value': '118.26'},
         {'$CSSOLVENTVALUE': ['1.32']}) == [118.26, 125.4]
+
+
+# - - - JSON request fields - - -
+
+from chem_spectra.lib.converter.share import UnconvertibleSpectrum  # noqa: E402
+
+JSON_FIELDS = ['integration', 'multiplicity', 'waveLength', 'axesUnits',
+               'cyclic_volta', 'detector', 'dsc_meta_data']
+
+
+@pytest.mark.parametrize('field', JSON_FIELDS)
+def test_malformed_json_in_a_field_is_refused_with_its_name(field):
+    with pytest.raises(UnconvertibleSpectrum, match=field):
+        parse_params({'fname': 'a.jdx', field: '{not json'})
+
+
+@pytest.mark.parametrize('field', JSON_FIELDS)
+def test_undefined_counts_as_not_sent(field):
+    """What JS FormData makes of a missing value."""
+    sent = parse_params({'fname': 'a.jdx', field: 'undefined'})
+    absent = parse_params({'fname': 'a.jdx'})
+
+    key = {'cyclic_volta': 'cyclicvolta'}.get(field, field)
+    if field == 'axesUnits':
+        assert sent['axesUnits'] == absent['axesUnits']
+    else:
+        assert sent[key] == absent[key]
+
+
+@pytest.mark.parametrize('field', ['integration', 'multiplicity', 'cyclic_volta'])
+def test_a_field_read_as_an_object_must_be_one(field):
+    with pytest.raises(UnconvertibleSpectrum, match='must be a JSON object'):
+        parse_params({'fname': 'a.jdx', field: '[1, 2]'})
+
+
+def test_null_is_still_accepted_where_it_was():
+    params = parse_params({'fname': 'a.jdx', 'cyclic_volta': 'null'})
+
+    assert params['cyclicvolta'] is None

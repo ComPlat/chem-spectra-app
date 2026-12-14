@@ -1,5 +1,5 @@
 from chem_spectra.model.inferencer import InferencerModel as InferModel
-from chem_spectra.model.molecule import MoleculeModel
+from chem_spectra.model.molecule import MoleculeModel, UnreadableMolfile
 
 
 def decorate_sim_property(jbcv, molfile, isSimulateNMR=False):
@@ -21,7 +21,7 @@ def __simulate_nmr(jbcv, molfile):
     mm = None
     try:
         mm = MoleculeModel(molfile, layout, decorate=True)
-    except Exception as error:  # noqa: F841
+    except (UnreadableMolfile, AttributeError, TypeError):
         return {'invalid_molfile': True, 'origin_jbcv': jbcv}
     jbcv.simu_peaks = InferModel.simulate_nmr(
         mm=mm,

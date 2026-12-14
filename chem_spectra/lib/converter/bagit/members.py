@@ -126,7 +126,7 @@ def read_members(target_dir, raw_params, params):
             # A member the converter refuses (a 2D file, say) refuses the
             # archive whole, here, before any member is converted or drawn.
             raise
-        except Exception:
+        except (OSError, ValueError):
             pass
     has_lcms_context = _has_lcms_evidence(detected)
     if has_lcms_context and params.get('transmittance'):

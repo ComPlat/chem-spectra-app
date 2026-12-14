@@ -5,7 +5,7 @@ carries the most behaviour: y-scaling from `yScaleFactor`, a scientific
 axis exponent derived from the data, raw axis labels rather than the
 generic "X (unit)" form, and max/min peak pairs with `isRef` handling.
 
-The existing tests/test_cyclic_volta.py covers the flag, the parsed x/y and
+The existing tests/lib/composer/test_cyclic_volta.py covers the flag, the parsed x/y and
 one metadata string. None of the rendering behaviour was covered, which is
 exactly what a registry field named `cv_scaling` would have to reproduce.
 """

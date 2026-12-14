@@ -46,3 +46,17 @@ def test_the_single_file_routes_refuse_and_say_where_to_go(
 
     assert response.status_code == 422
     assert alternative in response.get_json()['error']
+
+
+def test_the_entries_are_named_for_the_eln(client):
+    """The ELN names each processing's attachment after its zip entry. The
+    entries were named after temporary files, so the attachments were too:
+    `tmpa1b2c3d4.jdx`, different on every regeneration. They are
+    `<upload>_processed_<i>`, the name the ELN falls back to itself."""
+    response = _post(client, '/zip_jcamp_n_img')
+
+    assert response.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+        names = archive.namelist()
+    assert names == ['1H_processed_0.jdx', '1H_processed_0.png',
+                     '1H_processed_1.jdx', '1H_processed_1.png']

@@ -77,6 +77,7 @@ def test_a_core_without_a_descriptor_is_not_taken_for_nmr(fid_composer):
     """
     class DescriptorlessCore:
         non_nmr = False
+        technique = None
 
     composer = object.__new__(type(fid_composer))
     composer.core = DescriptorlessCore()

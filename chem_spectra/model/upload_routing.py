@@ -70,7 +70,7 @@ def search_brucker_binary(td):
         if target_dir:
             return target_dir, has_processed_files
         return False, has_processed_files
-    except Exception:  # noqa: E722
+    except (OSError, TypeError):
         return False, False
 
 def search_processed_file(td):

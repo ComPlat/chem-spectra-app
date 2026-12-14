@@ -25,7 +25,7 @@ Its main client is the [Chemotion ELN](https://github.com/ComPlat/chemotion_ELN)
 just sync        # once: the locked environment, via uv
 just check       # ruff, mypy and pytest -- what CI runs
 just cov         # coverage report
-uv run python -m pytest tests/test_spectra_im.py -k test_meta_1H -vv
+uv run python -m pytest tests/model/test_spectra_im.py -k test_meta_1H -vv
 ```
 
 `just` lists every recipe; `INSTALL.md` has the rest.

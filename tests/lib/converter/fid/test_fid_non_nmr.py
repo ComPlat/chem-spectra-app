@@ -25,3 +25,4 @@ def test_fid_has_no_unreachable_non_nmr_predicate():
     being completed.
     """
     assert not hasattr(FidBaseConverter, '_FidBaseConverter__non_nmr')
+    assert not hasattr(FidBaseConverter, '_non_nmr')

@@ -119,7 +119,7 @@ class InferencerModel:
             shift={'ref': {'label': False, 'name': '- - -', 'value': 0}, 'peak': False, 'enable': False}    # noqa: E501
         )
         try:
-            rsp = instance.__predict_nmr()
+            rsp = instance._predict_nmr()
             output = rsp.json()
             logger = logging.getLogger(__name__)
             logger.setLevel(logging.INFO)
@@ -127,7 +127,13 @@ class InferencerModel:
             logger.info(log_msg)
             simulations = sorted([shift['prediction'] for shift in output['result'][0]['shifts']])  # noqa: E501
             return simulations
-        except Exception as error:
+        except (PredictorNotConfigured, requests.RequestException,
+                ValueError, KeyError, IndexError, TypeError) as error:
+            # The simulated peaks are optional: no predictor configured, the
+            # service unreachable, or an answer that is not JSON (ValueError)
+            # or not the expected shape. Anything else is a bug, and surfaces
+            # -- the broad clause this replaced hid a call made outside an
+            # application context.
             logger = logging.getLogger(__name__)
             logger.setLevel(logging.ERROR)
             log_msg = f'smiles: {mm.smi} - nmrshiftdb_result: {error}'    # noqa: E501
@@ -160,7 +166,7 @@ class InferencerModel:
             shift=shift
         )
         try:
-            rsp = instance.__predict_nmr()
+            rsp = instance._predict_nmr()
         except PredictorNotConfigured as err:
             return outline(NOT_AVAILABLE, str(err))
         except requests.RequestException as err:
@@ -192,12 +198,12 @@ class InferencerModel:
             'output': output,
         }
 
-    def __predict_nmr(self):
+    def _predict_nmr(self):
         url = _predictor_url('URL_NSHIFTDB', 'NMR')
-        peak_xs = self.__extract_x()
+        peak_xs = self._extract_x()
         ref = self.shift.get('ref')
         solvent = ref.get('nsdb') if isinstance(ref, dict) else None
-        data = self.__build_data(NMR_LAYOUTS[self.layout], peak_xs, solvent)
+        data = self._build_data(NMR_LAYOUTS[self.layout], peak_xs, solvent)
         return requests.post(
             url,
             headers=hdr_nsdb,
@@ -206,7 +212,7 @@ class InferencerModel:
             verify=False
         )
 
-    def __extract_x(self):
+    def _extract_x(self):
         total = []
         deviation = 0.0001
         for p in self.peaks:
@@ -218,7 +224,7 @@ class InferencerModel:
 
         return ';'.join(total)
 
-    def __build_data(self, typ, peak_xs, solvent):
+    def _build_data(self, typ, peak_xs, solvent):
         return {
             "inputs": [
                 {
@@ -238,7 +244,7 @@ class InferencerModel:
             spectrum=spectrum
         )
         try:
-            rsp = instance.__predict_ir()
+            rsp = instance._predict_ir()
         except PredictorNotConfigured as err:
             return outline(NOT_AVAILABLE, str(err))
         except UnconvertibleSpectrum as err:
@@ -272,7 +278,7 @@ class InferencerModel:
         )
         return outcome
 
-    def __predict_ir(self):
+    def _predict_ir(self):
         fgs = {'fgs': json.dumps(self.mm.fgs())}
 
         # the spectrum first: a problem with it is worth reporting even where
@@ -300,7 +306,7 @@ class InferencerModel:
             tm=tm
         )
         try:
-            return instance.__predict_ms()
+            return instance._predict_ms()
         except TypeError:
             return {
                 'outline': {
@@ -316,7 +322,7 @@ class InferencerModel:
                 }
             }
 
-    def __predict_ms(self):
+    def _predict_ms(self):
         bx, by, _, _, scan = self.tm.prism_peaks()
         return {
             'outline': {
