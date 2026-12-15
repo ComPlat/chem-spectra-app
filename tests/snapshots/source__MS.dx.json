@@ -20,12 +20,12 @@
   },
   "itg_table": [],
   "jcamp": {
-    "len": 64313,
-    "sha1": "7150bebfad89a4074e30c760762999acdcf17b9f"
+    "len": 64319,
+    "sha1": "609f54191e20e12bfedd95f929f5f4c55882c7e2"
   },
   "label": {
     "x": "Daltons",
-    "y": "ARBITRARY"
+    "y": "ARBITRARY UNITS"
   },
   "mpy_itg_table": [],
   "target": {

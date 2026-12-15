@@ -3,6 +3,7 @@ import numpy as np  # noqa: F401
 import os
 
 from chem_spectra.lib.converter.fid.base import FidBaseConverter
+from chem_spectra.lib.converter.jcamp.units import ARBITRARY_UNITS
 from chem_spectra.lib.converter.share import parse_params
 
 def search_brucker_processed(td):
@@ -80,7 +81,7 @@ class FidHasBruckerProcessed:
         processed_dic['FIRSTX'] = [pt_head]
         processed_dic['LASTX'] = [pt_tail]
         processed_dic['XUNITS'] = ['PPM']
-        processed_dic['YUNITS'] = ['ARBITRARY']
+        processed_dic['YUNITS'] = [ARBITRARY_UNITS]
         processed_dic['TITLE'] = [f"FID {'.'.join(fname.split('.')[:-1])}"]
         processed_dic['$CSSOLVENTX']     = [f'{offset:.6f}']
         processed_dic['$CSSOLVENTVALUE'] = ['0.000000']

@@ -25,5 +25,5 @@ def test_init_jcamp_ni_nmr_label(jcamp_file_1h):
     base_converter = JcampBaseConverter(jcamp_file_1h)
     ni_converter = JcampCurveConverter(base=base_converter)
 
-    assert ni_converter.label == {'x': 'PPM', 'y': 'ARBITRARY'}
+    assert ni_converter.label == {'x': 'PPM', 'y': 'ARBITRARY UNITS'}
     

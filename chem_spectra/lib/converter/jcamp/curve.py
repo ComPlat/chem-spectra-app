@@ -6,7 +6,7 @@ import numpy as np
 
 from chem_spectra.lib.converter.jcamp.file_tables import FileTablesMixin
 from chem_spectra.lib.converter.jcamp.peaks import PeaksMixin
-from chem_spectra.lib.converter.jcamp.units import UnitsMixin
+from chem_spectra.lib.converter.jcamp.units import ARBITRARY_UNITS, UnitsMixin
 from chem_spectra.lib.converter.datatable import boundary_of, encode_datatable
 from chem_spectra.lib.shared.calc import (to_float)
 from chem_spectra.lib.converter.jcamp.data_parse import (
@@ -365,16 +365,15 @@ class JcampCurveConverter(UnitsMixin, PeaksMixin, FileTablesMixin):
 
     def _set_label(self):
         declared = self._declared_units()
-        x, y = declared['x'] or 'PPM', declared['y'] or 'ARBITRARY'
+        # The y unit is the one the file declares, spelled as it declares
+        # it. Every spelling of `ARBITRARY UNITS` used to be relabelled
+        # `ARBITRARY`, which is not a unit JCAMP-DX defines. Only where the
+        # file declares none does this name one, and then in the standard's
+        # own spelling.
+        x, y = declared['x'] or 'PPM', declared['y'] or ARBITRARY_UNITS
         target = {
             'x': 'PPM' if x.upper() == 'HZ' else x,
-            # Bruker LINK files already arrive space-stripped, so this
-            # compared the squeezed spelling. Now that the triple keeps its
-            # spaces, the comparison has to do the squeezing itself or
-            # Mnova's `ARBITRARY UNITS` stops matching and the two sources
-            # label the same quantity differently again.
-            'y': ('ARBITRARY' if y.upper().replace(' ', '') == 'ARBITRARYUNITS'
-                  else y),
+            'y': y,
         }
 
         if self.technique.x_axis == 'xrd':
