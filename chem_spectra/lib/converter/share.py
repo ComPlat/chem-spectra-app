@@ -345,7 +345,7 @@ def parse_params(params):
         axes = axesUnitsDic.get('axes', [{'xUnit': '', 'yUnit': ''}])
         try:
             axesUnits = axes[jcamp_idx]
-        except (IndexError, TypeError):
+        except (IndexError, KeyError, TypeError):  # `axes` as an object
             pass
 
     cyclicvolta = _json_param(params, 'cyclic_volta', require_object=True)
