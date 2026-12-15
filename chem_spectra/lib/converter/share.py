@@ -35,13 +35,14 @@ def _as_bool(value):
     return bool(value)
 
 
-def _json_param(params, key, default=None, require_object=False):
+def _json_param(params, key, default=None, require_object=False, allow_list=False):
     """A request field that carries JSON, or `default` when it is not sent.
 
     `undefined` counts as not sent, as for `_as_tristate`: it is what JS
     FormData makes of a missing value. Anything else that is not JSON -- or
     not an object, where the reader calls `.get` on it -- is refused with the
-    field's name, instead of the 500 a bare `json.loads` gave.
+    field's name, instead of the 500 a bare `json.loads` gave. `allow_list`
+    lets a list through as well, for a field with a per-curve list form.
     """
     raw = params.get(key)
     if not raw or (isinstance(raw, str) and raw.strip() == 'undefined'):
@@ -50,11 +51,18 @@ def _json_param(params, key, default=None, require_object=False):
         value = json.loads(raw)
     except (TypeError, ValueError) as err:
         raise UnconvertibleSpectrum(f'{key} is not valid JSON: {err}') from err
-    if require_object and value is not None and not isinstance(value, dict):
+    allowed = (dict, list) if allow_list else (dict,)
+    if require_object and value is not None and not isinstance(value, allowed):
         raise UnconvertibleSpectrum(
             f'{key} must be a JSON object, not {type(value).__name__}'
         )
     return value
+
+
+def json_object(value) -> dict:
+    """`value` if it is a JSON object, else {}: for readers of a field that
+    may also arrive in a list form they do not read (`integration`)."""
+    return value if isinstance(value, dict) else {}
 
 
 def _as_tristate(value, name):
@@ -325,7 +333,10 @@ def parse_params(params):
     thres = params.get('thres', None)
     clear = params.get('clear', False)
     clear = clear if clear else False
-    integration = _json_param(params, 'integration', default_itg, require_object=True)
+    # an object, or the LC/MS writer's per-curve list `[{curveIdx|wavelength,
+    # stack}]`; readers that need the object go through `json_object`
+    integration = _json_param(params, 'integration', default_itg,
+                              require_object=True, allow_list=True)
     multiplicity = _json_param(params, 'multiplicity', default_mpy, require_object=True)
     ext = params.get('ext', '')
     ext = ext if ext else ''

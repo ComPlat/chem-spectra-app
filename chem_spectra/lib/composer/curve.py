@@ -8,6 +8,7 @@ import numpy as np
 from matplotlib import ticker
 from matplotlib.patches import FancyArrowPatch
 
+from chem_spectra.lib.converter.share import json_object
 from chem_spectra.lib.composer.base import (  # noqa: F401
     extrac_dic, calc_npoints, BaseComposer
 )
@@ -513,7 +514,7 @@ class CurveComposer(BaseComposer):
         `calc_mpy_center` divides by the peak count.
         """
         refShift = self.refShift
-        integration = self.core.params.integration
+        integration = json_object(self.core.params.integration)
         from_file = (not integration.get('edited')
                      and 'originStack' not in integration)
         if len(self.all_itgs) == 0 and len(self.core.itg_table) > 0 and from_file:

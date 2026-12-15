@@ -6,6 +6,7 @@ from: the methods move here by concern, the class keeps every attribute.
 
 import numpy as np
 
+from chem_spectra.lib.converter.share import json_object
 from chem_spectra.lib.converter.jcamp.peaks import peak_table_rows
 from chem_spectra.lib.shared.calc import (cal_cyclic_volta_shift_prev_offset_at_index)
 
@@ -40,7 +41,7 @@ class FileTablesMixin:
         `originStack` from -- `gen_mpy_integ_info` included.
         """
         cleared = self._table_is_cleared(
-            self.params.get('integration') or {})
+            json_object(self.params.get('integration')))
         for param, record in (('integration', '$OBSERVEDINTEGRALS'),
                               ('multiplicity', '$OBSERVEDMULTIPLETS')):
             if param == 'multiplicity' and not self.technique.multiplicity:
