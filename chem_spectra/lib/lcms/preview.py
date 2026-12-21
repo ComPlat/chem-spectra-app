@@ -181,14 +181,14 @@ def _read_ms(mz_path: str | None, mz_page, selected_ms_peaks):
     if mz_path:
         try:
             if selected_ms_peaks:
-                # Pics MS déjà fournis par l'ELN : inutile de lire tout le JCAMP MZ.
+                # the ELN sent the MS peaks already: no need to read the MZ JCAMP
                 ms_data = None
             elif mz_page_param_explicit(mz_page):
                 with open(mz_path, encoding="utf-8", errors="ignore") as handle:
                     mz_content = handle.read()
                 ms_data = extract_ms_page(mz_content, mz_page, first_page_only=False)
             else:
-                # Nouvel upload : uniquement la première page, lecture flux (arrêt après 1er spectre).
+                # a new upload: only the first page, streamed (stops after the first spectrum)
                 ms_data = extract_ms_page_first_page_from_path(mz_path)
 
             if ms_data and ms_data[0]:

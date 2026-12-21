@@ -109,7 +109,10 @@ REFLECTANCE_UNITS = frozenset({
 
 
 def is_absorbance_unit(unit):
-    return bool(unit) and _normalise_unit(unit) in ABSORBANCE_UNITS
+    """Whether the unit names absorbance, scaled ones (mAU) included: the
+    same answer `absorbance_scale`, which the conversion uses, gives. It
+    tested ABSORBANCE_UNITS alone, so mAU was not absorbance here."""
+    return absorbance_scale(unit) is not None
 
 
 def is_reflectance_unit(unit):

@@ -288,7 +288,7 @@ class TransformerModel:
             tf.close()
         else:
             tf.close()
-        # NI path (NMR & autres, ou repli si build LCMS seul fichier a échoué)
+        # the curve path: NMR and the rest, and the fallback when a lone LC/MS file did not build
         isSimulateNMR = False
         if self.params and 'simulatenmr' in self.params:
             isSimulateNMR = self.params['simulatenmr']

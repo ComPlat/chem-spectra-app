@@ -196,6 +196,8 @@ class LCMSConverterAppComposer:
         return False
 
     def _resolve_uvvis_title(self) -> str:
+        """The peak file's title: the upload's name without its suffixes, or
+        `lc_ms_spectrum` without one."""
         title = ''
         if isinstance(self.params, dict):
             title = self.params.get('fname') or ''
@@ -249,15 +251,6 @@ class LCMSConverterAppComposer:
             self.data.insert(idx + 1, new_file)
             self._image = None
             return
-
-    def _refresh_title(self):
-        """The rewritten peak file's title: the upload's name without its suffixes."""
-        title = self.params.get('fname', 'lc_ms_spectrum')
-        if title:
-            title = title.replace('.jdx', '').replace('.edit', '').replace('.peak', '')
-        else:
-            title = 'lc_ms_spectrum'
-        return title
 
     def _refresh_frame(self, jdx_file):
         """`(frame, units path)`: the chromatogram to rewrite, from the peak
@@ -320,7 +313,7 @@ class LCMSConverterAppComposer:
             if jdx_file:
                 lc_df, units_path = self._refresh_frame(jdx_file)
                 if lc_df is not None and not lc_df.empty:
-                    title = self._refresh_title()
+                    title = self._resolve_uvvis_title()
                     x_units, y_units = self._refresh_units(units_path)
                     new_file = lcms_uvvis_peak_jcamp_from_df(
                         lc_df,

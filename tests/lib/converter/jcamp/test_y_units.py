@@ -1865,3 +1865,19 @@ def test_an_infrared_percent_transmittance_file_still_dips(tmp_path):
     converter = _probe(TRANSMITTANCE_SHAPED, 'INFRARED SPECTRUM', tmp_path)
     assert converter.technique.peaks_inverted is True
     assert converter.peaks_point_down is True
+
+
+# `is_absorbance_unit` has no caller: `absorbance_scale` covers every use.
+# It is kept as a public predicate beside `is_transmittance_unit`, so it is
+# tested like one.
+@pytest.mark.parametrize('unit, expected', [
+    ('ABSORBANCE', True), ('Absorbance', True), ('ABSORBANCE UNITS', True),
+    ('mAU', True), ('MILLI-ABSORBANCE UNITS', True),
+    ('TRANSMITTANCE', False), ('%T', False), ('ARBITRARY UNITS', False),
+    ('', False), (None, False),
+])
+def test_is_absorbance_unit(unit, expected):
+    from chem_spectra.lib.converter.jcamp.units import absorbance_scale, is_absorbance_unit
+    assert is_absorbance_unit(unit) is expected
+    # the same answer as absorbance_scale, which the conversion uses
+    assert (absorbance_scale(unit) is not None) is expected
