@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import tempfile
 from typing import IO
 
@@ -71,6 +72,10 @@ def _semantic_stem_for(data_type: str | None, scan_mode: str | None) -> str | No
     return None
 
 
+# the stems classify_lcms_stems gives classified files
+_RESERVED_STEM_RE = re.compile(r'^lcms_(uvvis(_peak)?|tic|mz)(_(pos|neg))?$', re.IGNORECASE)
+
+
 def classify_lcms_stems(
     jcamp_paths: list[str],
     names: list[str | None] | None = None,
@@ -103,6 +108,10 @@ def classify_lcms_stems(
     for raw, semantic in zip(raw_stems, semantic_stems, strict=True):
         if semantic and counts[semantic] == 1:
             resolved.append(semantic)
+        elif _RESERVED_STEM_RE.match(raw):
+            # an upload named like a classified role (`lcms_uvvis.jdx`) must
+            # not pass for one: the preview goes to the `lcms_uvvis` entry
+            resolved.append(f'{raw}_upload')
         else:
             resolved.append(raw)
     return resolved

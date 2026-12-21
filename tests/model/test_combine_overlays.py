@@ -267,3 +267,18 @@ def test_an_ms_file_without_the_scan_asked_for_is_left_out(overlays, saved_figur
 def test_an_overlay_of_ms_files_none_holding_the_scan_is_refused(overlays):
     assert _combine([_read(MS), _read(MS)], ['a.jdx', 'b.jdx'],
                     params={'scan': 999}) is False
+
+
+EMPTY_MS = (b'##TITLE=empty\n##JCAMP-DX=5.01\n##DATA TYPE=MASS SPECTRUM\n'
+            b'##DATA CLASS=NTUPLES\n##END=\n')
+
+
+def test_a_mass_spectrum_without_data_is_left_out(overlays, saved_figures):
+    """The MS converter iterated over the `None` a file without a data table
+    decodes to, so the overlay answered 500 before the scan check ran."""
+    result = _combine([_read(CV), EMPTY_MS], ['a.jdx', 'b.jdx'])
+    assert result
+    result.close()
+    axes = _combined_axes(saved_figures)
+    assert [line.get_label() for line in axes.get_lines()
+            if not line.get_label().startswith('_')] == ['a.jdx']

@@ -107,3 +107,37 @@ def test_the_peak_marker_is_found_across_two_chunks(tmp_path, split):
         'x' * (_MARKER_SCAN_CHUNK - split) + UVVIS_PEAK_MARKER + '\n')
 
     assert has_uvvis_peak_marker(str(path))
+
+
+# -- the name fallback is only for files whose header leaves the kind open --
+
+from chem_spectra.lib.lcms.parse import classify_lcms_content  # noqa: E402
+
+
+@pytest.mark.parametrize('data_type', ['TOTAL ION CHROMATOGRAM', 'TOTAL ION CHROMATOGRAPHY'])
+def test_a_total_ion_chromatogram_is_a_tic(data_type):
+    header = f'##TITLE=t\n##DATA TYPE={data_type}\n##XUNITS=MINUTES\n'
+    assert classify_lcms_content(header) == 'tic'
+
+
+@pytest.mark.parametrize('data_type, name', [
+    ('TOTAL ION CHROMATOGRAM', 'run_mz_tic.jdx'),
+    ('INFRARED SPECTRUM', 'ir_mz.jdx'),
+])
+def test_a_file_declaring_another_type_is_not_the_mass_spectrum(tmp_path, data_type, name):
+    from chem_spectra.lib.lcms.preview import _mz_path, _source_names
+    path = tmp_path / 'tmp1.jdx'
+    path.write_text(_member('lcms_mz_plus.jdx').replace(
+        '##DATA TYPE=MASS SPECTRUM', f'##DATA TYPE={data_type}'))
+    uploads = [SimpleNamespace(name=str(path), source_name=name)]
+
+    assert _mz_path([str(path)], _source_names(uploads), skip=None) is None
+
+
+def test_a_file_declaring_no_type_still_falls_back_to_its_name(tmp_path):
+    from chem_spectra.lib.lcms.preview import _mz_path, _source_names
+    path = tmp_path / 'tmp1.jdx'
+    path.write_text(_member('lcms_mz_plus.jdx').replace('##DATA TYPE=MASS SPECTRUM\n', ''))
+    uploads = [SimpleNamespace(name=str(path), source_name='sample_mz.jdx')]
+
+    assert _mz_path([str(path)], _source_names(uploads), skip=None) == str(path)

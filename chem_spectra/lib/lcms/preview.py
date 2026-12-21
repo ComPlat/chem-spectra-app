@@ -14,7 +14,7 @@ from matplotlib.ticker import MultipleLocator
 
 from chem_spectra.lib.shared.calc import cal_slope, get_curve_endpoint
 from chem_spectra.lib.lcms.parse import (
-    as_float, classify_lcms_content, has_uvvis_peak_marker, read_header_text, extract_ms_page, extract_ms_page_first_page_from_path, extract_ms_peaks_from_param, extract_uvvis_from_peak_content, float_from_label, format_ms_page_label, format_rt_label, format_wavelength_label, mz_page_param_explicit, normalize_params, uvvis_units_from_content,
+    as_float, classify_lcms_content, has_uvvis_peak_marker, lcms_data_type, read_header_text, extract_ms_page, extract_ms_page_first_page_from_path, extract_ms_peaks_from_param, extract_uvvis_from_peak_content, float_from_label, format_ms_page_label, format_rt_label, format_wavelength_label, mz_page_param_explicit, normalize_params, uvvis_units_from_content,
 )
 from chem_spectra.lib.shared.figure import drawing, new_figure
 
@@ -122,12 +122,16 @@ def _source_names(jdx_files: list) -> dict[str, str]:
     return names
 
 
-def _kind(path: str) -> str | None:
-    """The LC/MS kind of the file, from its header alone."""
+def _kind(path: str) -> tuple[str | None, bool]:
+    """The LC/MS kind of the file from its header alone, and whether the
+    header leaves the kind open: no `##DATA TYPE=`, or a bare `LC/MS`. A
+    file that declares another type (a TIC, an IR spectrum) is not open."""
     try:
-        return classify_lcms_content(read_header_text(path))
+        header = read_header_text(path)
     except OSError:
-        return None
+        return None, False
+    data_type = (lcms_data_type(header) or "").strip().upper()
+    return classify_lcms_content(header), data_type in ("", "LC/MS")
 
 
 _MZ_NAME_RE = re.compile(r"(?:^|[_\-. ])mz(?:$|[_\-. ])", re.IGNORECASE)
@@ -135,16 +139,16 @@ _MZ_NAME_RE = re.compile(r"(?:^|[_\-. ])mz(?:$|[_\-. ])", re.IGNORECASE)
 
 def _mz_path(paths: list[str], source_names: dict[str, str], skip: str | None) -> str | None:
     """The mass spectrum: the first file whose header says so; failing that,
-    the first unclassified file whose upload name has "mz" as a word
-    (`sample_mz.jdx`). The copy's own name is never used: its random
-    characters can hold "mz"."""
+    the first file whose header leaves its kind open (no data type, or a
+    bare `LC/MS`) and whose upload name has "mz" as a word (`sample_mz.jdx`).
+    The copy's own name is never used: its random characters can hold "mz"."""
     kinds = {path: _kind(path) for path in paths if path != skip}
-    for path, kind in kinds.items():
+    for path, (kind, _open) in kinds.items():
         if kind == "mz":
             return path
-    for path, kind in kinds.items():
+    for path, (kind, open_) in kinds.items():
         name = source_names.get(path)
-        if kind is None and name and _MZ_NAME_RE.search(Path(name).stem):
+        if kind is None and open_ and name and _MZ_NAME_RE.search(Path(name).stem):
             return path
     return None
 

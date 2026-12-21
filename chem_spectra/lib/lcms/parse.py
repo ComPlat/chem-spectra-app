@@ -466,6 +466,11 @@ def read_header_text(path: str, limit: int = HEADER_LINES) -> str:
         return "".join(itertools.islice(handle, limit))
 
 
+def lcms_data_type(content: str) -> str | None:
+    """The `##DATA TYPE=` the header declares, as written; None without one."""
+    return _header_value(_header_from_content(content), "DATA TYPE")
+
+
 def classify_lcms_content(content: str) -> str | None:
     header = _header_from_content(content)
     kind, _ = _classify_lcms_header(header)
@@ -552,7 +557,8 @@ def _classify_lcms_header(header: dict) -> tuple[str | None, str | None]:
     kind: str | None = None
     if "UVVIS" in combined_upper or "UV/VIS" in combined_upper or "UV-VIS" in combined_upper or "UV VIS" in combined_upper:
         kind = "uvvis"
-    elif "TIC" in combined_upper:
+    elif ("TIC" in combined_upper or "TOTAL ION CHROMATOGRAM" in combined_upper
+          or "TOTAL ION CHROMATOGRAPHY" in combined_upper):
         kind = "tic"
     elif "MZ" in combined_upper or "M/Z" in combined_upper or "MASS SPECTRUM" in combined_upper:
         kind = "mz"
