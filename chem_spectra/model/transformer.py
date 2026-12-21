@@ -376,6 +376,45 @@ class TransformerModel:
             )
         return active_file
 
+    def _convert_combine_files(self):
+        """Read every file before anything is drawn (chemotion#712, S-a).
+
+        A file the converter refuses -- no readable x range, a paged block --
+        refuses the overlay, and it does so here, before the first curve is
+        composed, rather than halfway through the drawing. A file with no
+        parsable data is still left out, as before.
+
+        Returns `(file, label, base converter, curve converter)` per usable
+        file; the curve converter is None for a mass spectrum, which is
+        drawn from the base converter.
+        """
+        converted = []
+        for file in self.multiple_files:
+            filename = shorten_label(file.name)
+            tf = store_str_in_tmp(file.core)
+            try:
+                jbcv = JcampBaseConverter(tf.name, self.params)
+                if jbcv.typ == 'MS':
+                    converted.append((file, filename, jbcv, None))
+                    continue
+                try:
+                    ccv = JcampCurveConverter(jbcv)
+                except UnparsableJcampData:
+                    # one unusable file should not lose the whole overlay;
+                    # if every file is unusable nothing is drawn and the
+                    # request is refused
+                    logger.warning(
+                        'no parsable data in %r; leaving it out of the '
+                        'combined image', filename,
+                    )
+                    continue
+                converted.append((file, filename, jbcv, ccv))
+            finally:
+                # the converters hold what they read; the file is not
+                # needed again, and a refusal must not leave it behind
+                tf.close()
+        return converted
+
     @drawing(**{'legend.loc': 'upper left'})
     def tf_combine(self, list_file_names=None, extraParams=None):
         if not self.multiple_files:
@@ -392,30 +431,16 @@ class TransformerModel:
         active_file = self._prepare_combine_files(list_file_names, curve_idx)
         extras = _combine_extras(extraParams)
 
+        converted = self._convert_combine_files()
+
         curves = []
         cv_mode = False
         active_tcp, active_y_values = None, None
-        for file in self.multiple_files:
-            tf = store_str_in_tmp(file.core)
-            jbcv = JcampBaseConverter(tf.name, self.params)
-            filename = shorten_label(file.name)
-            if jbcv.typ == 'MS':
+        for file, filename, jbcv, ccv in converted:
+            if ccv is None:
                 ms_curve = _ms_overlay_curve(jbcv, filename)
                 if ms_curve is not None:
                     curves.append(ms_curve)
-                tf.close()
-                continue
-            try:
-                ccv = JcampCurveConverter(jbcv)
-            except UnparsableJcampData:
-                # one unusable file should not lose the whole overlay; if
-                # every file is unusable nothing is drawn and the request
-                # is refused
-                logger.warning(
-                    'no parsable data in %r; leaving it out of the '
-                    'combined image', filename,
-                )
-                tf.close()
                 continue
             ccp = CurveComposer(ccv)
             technique = ccp._technique()
@@ -444,7 +469,6 @@ class TransformerModel:
             xlabel, ylabel = _overlay_labels(
                 technique, ccp.core.label, xlabel_set, ylabel_set,
             )
-            tf.close()
 
         if not xlabel and any(curve.sticks for curve in curves):
             # the MS image's own labels, unless a curve gives some; set after
