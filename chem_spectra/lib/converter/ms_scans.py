@@ -78,7 +78,9 @@ class MSScanConverter:
         strongest at all."""
         spectra = []
         best_ratio, best_idx, backup_ratio, backup_idx = 0, 0, 0, 0
-        for idx, run in enumerate(runs):
+        # a file without a data table has no runs; it decodes to no scans,
+        # which the callers refuse or leave out
+        for idx, run in enumerate(runs or []):
             scan = self._scan(run)
             spectra.append(self._reduce(scan))
             ratio, noise_ratio, _ = scan_ratios(
