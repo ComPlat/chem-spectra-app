@@ -179,3 +179,60 @@ def test_decorate_sim_property_13C(parameters, monkeypatch):
 
     assert jbcv is normal_13C_jbcv
     assert jbcv.simu_peaks == [2.0]
+
+
+# -- RDKit failing after the molfile was read --------------------------------
+
+from rdkit import Chem  # noqa: E402
+from rdkit.Chem import Draw  # noqa: E402
+
+from chem_spectra.model.molecule import MoleculeModel, UnreadableMolfile  # noqa: E402
+
+MOLFILE = './tests/fixtures/source/molfile/svs813f1_B.mol'
+
+
+def _molfile_text():
+    with open(MOLFILE) as handle:
+        return handle.read()
+
+
+def _raise(error):
+    def fail(*args, **kwargs):
+        raise error
+    return fail
+
+
+@pytest.mark.parametrize('error', [RuntimeError('boom'), ValueError('boom')])
+def test_adding_hydrogens_failing_is_an_unreadable_molfile(monkeypatch, error):
+    monkeypatch.setattr(Chem, 'AddHs', _raise(error))
+
+    with pytest.raises(UnreadableMolfile):
+        MoleculeModel(_molfile_text(), '1H', decorate=True)
+
+
+def test_drawing_failing_is_an_unreadable_molfile(monkeypatch):
+    class Drawer:
+        def __init__(self, *args):
+            pass
+
+        DrawMolecule = _raise(RuntimeError('boom'))
+
+    monkeypatch.setattr(Draw, 'MolDraw2DSVG', Drawer)
+
+    with pytest.raises(UnreadableMolfile):
+        MoleculeModel(_molfile_text(), '13C')
+
+
+def test_a_molecule_rdkit_cannot_decorate_answers_invalid_molfile(
+        parameters, monkeypatch):
+    """Before handlers were narrowed this was the answer; it must not become
+    a 500 for a molfile RDKit reads but cannot add hydrogens to."""
+    monkeypatch.setattr(Chem, 'AddHs', _raise(RuntimeError('boom')))
+    with open(MOLFILE, 'rb') as f:
+        molfile = FileContainer(FileStorage(f))
+
+    normal_1H_jbcv = parameters["normal_1H_jbcv"]
+    jbcv = __simulate_nmr(normal_1H_jbcv, molfile)
+
+    assert jbcv["invalid_molfile"] is True
+    assert jbcv["origin_jbcv"] == normal_1H_jbcv

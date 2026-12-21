@@ -1,3 +1,4 @@
+import json
 import numpy as np
 import pytest
 from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
@@ -517,10 +518,26 @@ def test_undefined_counts_as_not_sent(field):
         assert sent[key] == absent[key]
 
 
-@pytest.mark.parametrize('field', ['integration', 'multiplicity', 'cyclic_volta'])
+@pytest.mark.parametrize('field', ['multiplicity', 'cyclic_volta'])
 def test_a_field_read_as_an_object_must_be_one(field):
     with pytest.raises(UnconvertibleSpectrum, match='must be a JSON object'):
         parse_params({'fname': 'a.jdx', field: '[1, 2]'})
+
+
+def test_integration_may_also_be_the_per_curve_list():
+    """The LC/MS writer reads `[{curveIdx|wavelength, stack}]`; refusing it
+    made such a request a 422 before it reached that writer."""
+    per_curve = [{'curveIdx': 0, 'stack': [{'xL': 1.0, 'xU': 2.0}]}]
+
+    params = parse_params({'fname': 'a.jdx', 'integration': json.dumps(per_curve)})
+
+    assert params['integration'] == per_curve
+
+
+@pytest.mark.parametrize('sent', ['5', '"text"', 'true'])
+def test_integration_is_still_an_object_or_a_list(sent):
+    with pytest.raises(UnconvertibleSpectrum, match='must be a JSON object'):
+        parse_params({'fname': 'a.jdx', 'integration': sent})
 
 
 def test_null_is_still_accepted_where_it_was():
