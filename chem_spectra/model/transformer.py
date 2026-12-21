@@ -28,7 +28,7 @@ from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.composer.base import BaseComposer     # noqa: F401
 from chem_spectra.lib.converter.nmrium.base import NMRiumDataConverter
 from chem_spectra.lib.converter.jcamp.data_parse import UnparsableJcampData
-from chem_spectra.lib.converter.share import Params
+from chem_spectra.lib.converter.share import Params, UnconvertibleSpectrum
 import numpy as np
 
 from chem_spectra.lib.composer.overlay import (
@@ -278,11 +278,13 @@ class TransformerModel:
             mscv = JcampMSConverter(jbcv)
             mscp = MSComposer(mscv)
             return mscv, mscp, invalid_molfile
+        lcms_declined = False
         if jbcv.typ == 'LC/MS':
             lcms_cp = build_lcms_composer([tf.name], self.params)
             tf.close()
             if lcms_cp is not None:
                 return lcms_cp, lcms_cp, invalid_molfile
+            lcms_declined = True
             tf = store_str_in_tmp(self.file.core)
             jbcv = JcampBaseConverter(tf.name, self.params)
             tf.close()
@@ -302,6 +304,16 @@ class TransformerModel:
 
         try:
             ccv = JcampCurveConverter(final_decorated_jbcv)
+        except UnconvertibleSpectrum as err:
+            if not lcms_declined:
+                raise
+            # The file was sent as LC/MS and the LC/MS composer declined it;
+            # the curve path's own reason ("reads only as part of an LC/MS
+            # dataset") would tell the user to do what they just did.
+            raise UnconvertibleSpectrum(
+                'this LC/MS file could not be read as an LC/MS dataset, nor '
+                f'as a single spectrum: {err}'
+            ) from err
         except UnparsableJcampData:
             # Same shape as zip2cvp's failure return, so the controllers'
             # existing `if not cmpsr: abort(...)` handles it rather than the

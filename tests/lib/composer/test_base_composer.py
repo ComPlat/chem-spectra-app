@@ -144,3 +144,20 @@ def test_no_picked_peak_shifts_nothing(select_x):
         'select_x': select_x, 'ref_name': 'Chloroform-d (s)', 'ref_value': '7.26'})
 
     assert params['delta'] == 0.0
+
+
+# -- an empty record is left out -----------------------------------------------
+
+def test_an_empty_shift_reference_is_not_written():
+    """NMRium's JCAMP loader reads `##.SHIFT REFERENCE=` with a regex and
+    fails on an empty value (`null.groups`): files carrying the empty record,
+    written before #219, no longer open there (chemotion#525). The composer
+    writes a header record only when it has a value."""
+    from chem_spectra.lib.composer.curve import CurveComposer
+    from chem_spectra.lib.converter.jcamp.curve import JcampCurveConverter
+
+    converter = JcampCurveConverter(JcampBaseConverter('./tests/fixtures/source/1H.dx', {}))
+    converter.dic = {**converter.dic, '.SHIFTREFERENCE': ['']}
+    header = ''.join(CurveComposer(converter)._header_nmr())
+
+    assert '##.SHIFT REFERENCE=' not in header

@@ -136,3 +136,21 @@ def test_combine_images_refuses_with_the_reason(client):
 def test_a_block_with_an_x_range_is_untouched(client):
     response = _post(client, '/zip_jcamp_n_img', _read(IR), 'IR.dx')
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize('route', [
+    '/api/v1/chemspectra/file/convert',
+    '/zip_jcamp_n_img',
+])
+def test_an_lcms_file_the_lcms_composer_declines_says_so(client, route, monkeypatch):
+    """A file sent as LC/MS that the LC/MS composer declines fell through to
+    the curve path, whose reason ("reads only as part of an LC/MS dataset")
+    told the user to do what they had just done (chemotion#712, S-b)."""
+    import chem_spectra.model.transformer as transformer
+    monkeypatch.setattr(transformer, 'build_lcms_composer', lambda *args, **kwargs: None)
+
+    response = _post(client, route, PAGED_NTUPLES.format(datatype='LC/MS'))
+
+    assert response.status_code == 422
+    error = response.get_json()['error']
+    assert error.startswith('this LC/MS file could not be read as an LC/MS dataset')
