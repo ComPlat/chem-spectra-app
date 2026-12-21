@@ -101,7 +101,8 @@ def _window(peak, delta):
 
 
 # One row per solvent the editor offers as a reference in
-# `react-spectra-editor`'s `list_shift.js`, whose names and values these
+# `react-spectra-editor`'s `src/constants/list_shift` (`.js` in 1.x, `.ts`
+# from 2.0), whose names and values these
 # follow: acetone-d6 and acetonitrile-d3 each show two carbons in 13C.
 # (name fragments, name, reference value, search windows); the first row
 # whose fragment the solvent name holds wins, so order matters.
@@ -123,6 +124,9 @@ _SOLVENTS = {
         (('deuterium', 'd2o'), 'D2O (s)', 4.79, (_window(4.79, 0.01),)),
         (('dichloromethane',), 'Dichloromethane-d2 (t)', 5.32, (_window(5.32, 0.01),)),
         (('dmso',), 'DMSO-d6 (quin)', 2.50, (_window(2.50, 0.02),)),
+        # the CD2HOD quintet sits still, so it gets DMSO's narrow window; the
+        # exchangeable OH/HOD signal moves with temperature, water and
+        # concentration, so its window is wider
         (('methanol-d4', 'meod'), 'Methanol-d4 (quin)', 3.31,
          (_window(3.31, 0.02), _window(4.87, 0.05))),
         (('chloroform-d', 'cdcl3'), 'Chloroform-d (s)', 7.26, (_window(7.26, 0.01),)),
@@ -391,7 +395,9 @@ def parse_params(params):
             listMaxMinPeaks = spectra.get('list')
 
     try:
-        if select_x and float(select_x) != 0.0 and ref_name != '- - -':
+        # A peak picked at 0.00 ppm is a reference too: only a select_x the
+        # request left out means "no reference" (no client sends 0 for that)
+        if select_x not in (None, '') and ref_name != '- - -':
             delta = float(ref_value) - float(select_x)
     except (TypeError, ValueError):
         pass

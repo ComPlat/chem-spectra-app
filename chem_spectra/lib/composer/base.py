@@ -72,6 +72,11 @@ TEXT_PEAK_TABLE = '##PEAKTABLE= (XY..XY)\n'
 TEXT_ORIGINAL_METADATA = '$$ === CHEMSPECTRA ORIGINAL METADATA ===\n'
 
 
+
+def _sent_or(sent, fallback):
+    """`sent` unless the request left it out (None or an empty string)."""
+    return fallback if sent is None or sent == '' else sent
+
 class BaseComposer:
     def __init__(self, core):
         self.core = core
@@ -99,17 +104,20 @@ class BaseComposer:
         ]
 
     def _create_sample_description(self):
-        ref_name = (
-            self.core.params.ref_name or
-            self.core.dic.get('$CSSOLVENTNAME', [''])[0]
+        # The request's value wins whenever it was sent: 0 is a reference
+        # (TMS, or a peak picked at 0.00 ppm), not "not sent", so `or` would
+        # have written the file's old value back instead.
+        ref_name = _sent_or(
+            self.core.params.ref_name,
+            self.core.dic.get('$CSSOLVENTNAME', [''])[0],
         )
-        ref_value = (
-            self.core.params.ref_value or
-            self.core.dic.get('$CSSOLVENTVALUE', [''])[0]
+        ref_value = _sent_or(
+            self.core.params.ref_value,
+            self.core.dic.get('$CSSOLVENTVALUE', [''])[0],
         )
-        select_x = (
-            self.core.params.select_x or
-            self.core.dic.get('$CSSOLVENTX', [''])[0]
+        select_x = _sent_or(
+            self.core.params.select_x,
+            self.core.dic.get('$CSSOLVENTX', [''])[0],
         )
         ref_value = ref_value if is_number(ref_value) else 0
         select_x = select_x if is_number(select_x) else 0
