@@ -700,9 +700,17 @@ class CurveComposer(BaseComposer):
             self._draw_multiplets(ax, refShift, y_min, h)
 
         self._generate_info_box(ax)
+        if self._technique().peak_annotation:
+            # room above the trace for the peak labels _draw_peaks writes
+            headroom = y_boundary_max * self._label_headroom()
+        else:
+            # Nothing is written above the trace, so a margin of the range is
+            # enough. Multiplying the maximum left a narrow trace -- an IR
+            # spectrum between 0.96 and 1.0 -- squeezed under twice its own
+            # height of blank space, and drew a 0.83 maximum up to 1.25.
+            headroom = y_boundary_max + 0.05 * (h or abs(y_boundary_max) or 1.0)
         y_boundary_max = self._draw_peaks(
-            ax, x_peaks, y_peaks, h, w,
-            y_boundary_max * self._label_headroom(),
+            ax, x_peaks, y_peaks, h, w, headroom,
             adjust_xlim=adjust_xlim,
         )
         return y_boundary_min, y_boundary_max

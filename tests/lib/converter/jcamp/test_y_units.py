@@ -1314,8 +1314,10 @@ def test_the_threshold_record_keeps_the_techniques_own_value(tmp_path):
 
     ir_abs = _absorbance_probe(tmp_path, datatype='INFRARED SPECTRUM')
     assert ir_abs.peaks_point_down is False
+    # the %T fraction carried through Beer-Lambert: A >= A_min - log10(0.93)
+    a_min, a_max = float(np.min(ir_abs.ys)), float(np.max(ir_abs.ys))
     assert ir_abs.peak_threshold == pytest.approx(
-        1.0 - ir_abs.technique.threshold)
+        (a_min - np.log10(ir_abs.technique.threshold)) / a_max, abs=1e-6)
 
     meta = ''.join(CurveComposer(ir_abs).meta)
     assert f'##$CSTHRESHOLD={ir_abs.technique.threshold}' in meta
