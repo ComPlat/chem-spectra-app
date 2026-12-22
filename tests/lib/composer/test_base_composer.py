@@ -86,3 +86,61 @@ def test_base_composer_generate_original_metadata_ignores_xypoints_for_ntuples(j
       '###.AVERAGES= 16\n',
       '\n\n'
     ]
+
+# -- the solvent reference a request sends wins, 0 included -------------------
+
+from chem_spectra.lib.converter.share import Params, parse_params  # noqa: E402
+
+OLD_REFERENCE = {
+    '$CSSOLVENTNAME': ['Chloroform-d (s)'],
+    '$CSSOLVENTVALUE': ['7.26'],
+    '$CSSOLVENTX': ['7.31'],
+}
+
+
+def _sample_description(jcamp_file, **sent):
+    base_converter = JcampBaseConverter(jcamp_file)
+    base_converter.dic = {**base_converter.dic, **OLD_REFERENCE}
+    base_converter.params = Params({
+        **base_converter.params,
+        'ref_name': None, 'ref_value': None, 'select_x': None, **sent,
+    })
+    composer = BaseComposer(core=base_converter)
+    return ''.join(composer._create_sample_description())
+
+
+@pytest.mark.parametrize('zero', [0, 0.0, '0', '0.00'])
+def test_a_reference_of_zero_is_written_not_the_files_old_one(jcamp_file_1h, zero):
+    """`or` took a numeric 0 for "not sent" and wrote the file's old
+    reference back, so a TMS reference at 0.00 ppm could not be saved."""
+    text = _sample_description(
+        jcamp_file_1h, ref_name='TMS', ref_value=zero, select_x=zero)
+
+    assert '##$CSSOLVENTNAME=TMS\n' in text
+    assert '##$CSSOLVENTVALUE=7.26' not in text
+    assert '##$CSSOLVENTX=7.31' not in text
+
+
+def test_a_reference_not_sent_keeps_the_files_one(jcamp_file_1h):
+    text = _sample_description(jcamp_file_1h, ref_value='', select_x=None)
+
+    assert '##$CSSOLVENTNAME=Chloroform-d (s)\n' in text
+    assert '##$CSSOLVENTVALUE=7.26\n' in text
+    assert '##$CSSOLVENTX=7.31\n' in text
+
+
+def test_a_peak_picked_at_zero_ppm_is_referenced():
+    """`select_x and float(select_x) != 0.0` skipped the shift for a peak at
+    0.00 ppm: no client sends 0 to mean "nothing picked"."""
+    params = parse_params({
+        'select_x': '0', 'ref_name': 'Chloroform-d (s)', 'ref_value': '7.26'})
+
+    assert params['delta'] == pytest.approx(7.26)
+
+
+@pytest.mark.parametrize('select_x', [None, ''])
+def test_no_picked_peak_shifts_nothing(select_x):
+    params = parse_params({
+        'select_x': select_x, 'ref_name': 'Chloroform-d (s)', 'ref_value': '7.26'})
+
+    assert params['delta'] == 0.0

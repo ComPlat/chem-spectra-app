@@ -424,12 +424,12 @@ def test_invert_y_is_tristate(value, expected):
     assert parse_params({'invert_y': value})['invert_y'] is expected
 
 
-# The solvents react-spectra-editor offers as a reference (`list_shift.js`)
+# The solvents react-spectra-editor offers as a reference (`list_shift`)
 # that this table knows, with the editor's value for each signal. A name the
 # table does not match turns solvent filtering off, and a signal outside every
 # window is left among the sample peaks.
 EDITOR_SOLVENT_SIGNALS = [
-    ('13C', 'Acetone-d6 (sep)', 29.640),
+    ('13C', 'Acetone-d6 (sep)', 29.84),
     ('13C', 'Acetone-d6 (broad)', 206.260),
     ('13C', 'Acetonitrile-d3 (sep)', 1.32),
     ('13C', 'Acetonitrile-d3 (s)', 118.26),
