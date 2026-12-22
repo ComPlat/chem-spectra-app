@@ -113,10 +113,39 @@ class PeaksMixin:
             if absorbance is not None:
                 a_min, a_max = absorbance
                 return round(float(10.0 ** (a_min - self.threshold * a_max)), 6)
+        if self.technique.peaks_inverted and not self.peaks_point_down:
+            # Stored as absorbance, for a technique whose threshold is a %T
+            # fraction (infrared: "dips below 93% of the maximum"). The linear
+            # mirror (0.07 of the absorbance maximum) dropped weak bands as
+            # the strongest one grew, so the same measurement picked fewer
+            # peaks stored in A than converted to %T. Carried through
+            # Beer-Lambert instead: T <= threshold * T_max is
+            # A >= A_min - log10(threshold).
+            fraction = self._absorbance_cut_fraction()
+            if fraction is not None:
+                return fraction
         # rounded so the value stays legible wherever it is logged or
         # compared: 1.0 - 0.93 is 0.06999999999999995 in binary floating
         # point.
         return round(1.0 - self.threshold, 6)
+
+    def _absorbance_cut_fraction(self):
+        """The %T threshold as a fraction of the stored absorbance maximum,
+        or None where the file does not declare absorbance (the quantity is
+        then unknown, and the linear fallback stays) or the trace cannot
+        carry it."""
+        scale = absorbance_scale(self._declared_units()['y'])
+        if scale is None or not 0.0 < self.threshold < 1.0:
+            return None
+        ys = np.asarray(self.ys, dtype=float)
+        if ys.size == 0 or not np.isfinite(ys).all():
+            return None
+        y_min, y_max = float(np.min(ys)), float(np.max(ys))
+        if y_max <= 0:
+            return None
+        # in the stored units: mAU and the like are scaled to A and back
+        cut = y_min - float(np.log10(self.threshold)) / scale
+        return round(cut / y_max, 6)
 
     def _peak_table(self, key, position):
         """The `position`-th block carrying `key`, in file order.
