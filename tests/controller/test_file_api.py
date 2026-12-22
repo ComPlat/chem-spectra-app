@@ -1,3 +1,4 @@
+import pytest
 import io
 import json
 
@@ -136,3 +137,57 @@ def test_api_chemspectra_molfile_convert(client):
     )
     assert response.status_code == 200
     assert response.mimetype == 'application/json'
+
+
+# -- refusals are JSON, and a refresh without a preview still answers --------
+
+from chem_spectra.controller.helper.refusal import REFUSED  # noqa: E402
+
+TIC_ONLY = './tests/fixtures/source/lcms/lcms_tic_only.jdx'
+
+
+def test_refresh_of_a_tic_only_lcms_upload_answers_without_an_image(client):
+    """A TIC-only LC/MS upload has no preview; /file/refresh read the missing
+    image and answered 500. /file/convert already answers img=None."""
+    with open(TIC_ONLY, 'rb') as f:
+        content = f.read()
+    response = client.post(
+        '/api/v1/chemspectra/file/refresh',
+        content_type='multipart/form-data',
+        data=dict(dst=(io.BytesIO(content), 'lcms_tic_only.jdx')),
+    )
+
+    assert response.status_code == 200
+    assert response.json['status'] is True
+    assert response.json['img'] is None
+    assert response.json['jcamp']
+
+
+def _save(client, **files):
+    with open(target_dir + source_dir + file_jdx, 'rb') as f:
+        content = f.read()
+    data = {}
+    for field, count in files.items():
+        upload = [(io.BytesIO(content), '13C-DEPT135.dx') for _ in range(count)]
+        data[field] = upload if field == 'dst_list' else upload[0]
+    return client.post(
+        '/api/v1/chemspectra/file/save',
+        content_type='multipart/form-data',
+        data=data,
+    )
+
+
+@pytest.mark.parametrize('files', [
+    {'dst': 1},               # no src
+    {'src': 1},               # no dst
+    {'dst_list': 2},          # a list, but no src
+    {},                       # nothing at all
+])
+def test_save_without_its_files_is_refused_as_json(client, files):
+    """`request.files['src'|'dst']` raised BadRequestKeyError, an HTML 400 the
+    editor cannot show; a missing dst fell through to no response at all."""
+    response = _save(client, **files)
+
+    assert response.status_code == REFUSED
+    assert response.mimetype == 'application/json'
+    assert response.json['error'] == 'no file was uploaded'

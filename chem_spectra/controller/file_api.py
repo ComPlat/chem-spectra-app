@@ -101,7 +101,12 @@ def _each_and_combined(request_dst, molfile, params, src=None):
 
 @file_api.route('/api/v1/chemspectra/file/save', methods=['POST'])
 def chemspectra_file_save():
-    src = FileContainer(request.files['src'])
+    # `request.files['src']` raised a BadRequestKeyError, which Flask renders
+    # as an HTML 400; the editor shows only JSON refusals
+    uploaded_src = uploaded_file(request, 'src')
+    if not uploaded_src:
+        return refuse('no file was uploaded')
+    src = FileContainer(uploaded_src)
     request_files = request.files
     molfile = FileContainer(request.files.get('molfile'))
     filename = request.form.get('filename', default=None)
@@ -116,15 +121,17 @@ def chemspectra_file_save():
             download_name='spectrum.zip',
             as_attachment=True
         )
-    dst = FileContainer(request.files['dst'])
-    if dst:
-        model = TraModel(dst, molfile=molfile, params=params)
-        memory = to_zip_response(_outputs(model, src), filename, src_idx=0)
-        return send_file(
-            memory,
-            download_name='spectrum.zip',
-            as_attachment=True
-        )
+    uploaded_dst = uploaded_file(request, 'dst')
+    if not uploaded_dst:
+        return refuse('no file was uploaded')
+    dst = FileContainer(uploaded_dst)
+    model = TraModel(dst, molfile=molfile, params=params)
+    memory = to_zip_response(_outputs(model, src), filename, src_idx=0)
+    return send_file(
+        memory,
+        download_name='spectrum.zip',
+        as_attachment=True
+    )
 
 
 @file_api.route('/api/v1/chemspectra/file/refresh', methods=['POST'])
@@ -151,7 +158,8 @@ def chemspectra_file_refresh():
         return refuse(
             'this file could not be converted to JCAMP-DX')
     jcamp = base64.b64encode(tf_jcamp.read()).decode("utf-8")
-    img = base64.b64encode(tf_img.read()).decode("utf-8")
+    # a TIC-only LC/MS upload has no preview, as at /file/convert
+    img = base64.b64encode(tf_img.read()).decode("utf-8") if tf_img else None
     return jsonify(
         status=True,
         jcamp=jcamp,
