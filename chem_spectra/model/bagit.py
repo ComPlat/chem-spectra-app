@@ -54,6 +54,12 @@ class BagItModel:
         list_composer = []
         lcms_paths = []
         archive_stems = []
+        # Every member is read before any is composed (chemotion#712, S-a):
+        # a member the converter refuses -- no readable x range, a paged
+        # block -- refuses the archive here, before any output exists, rather
+        # than after the members before it were converted. A member with no
+        # parsable data is still skipped.
+        converted = []
         for member in members:
             if member.lcms:
                 # all chromatogram and MS traces of the run go to one
@@ -63,19 +69,29 @@ class BagItModel:
             base_cv = member.base
             try:
                 if base_cv.typ == 'MS':
-                    ccp = MSComposer(JcampMSConverter(base_cv))
+                    converted.append((member, JcampMSConverter(base_cv)))
+                    continue
+                try:
+                    ccv = JcampCurveConverter(base_cv)
+                except UnparsableJcampData:
+                    # one unusable member should not fail the whole
+                    # archive; the rest still convert
+                    logger.warning(
+                        'no parsable data in %r inside the archive; '
+                        'skipping it', member.path,
+                    )
+                    continue
+                converted.append((member, ccv))
+            except KeyError as err:
+                print(f"Skip empty JCAMP {member.file_name}: {err}")
+
+        for member, converter in converted:
+            base_cv = member.base
+            try:
+                if base_cv.typ == 'MS':
+                    ccp = MSComposer(converter)
                 else:
-                    try:
-                        ccv = JcampCurveConverter(base_cv)
-                    except UnparsableJcampData:
-                        # one unusable member should not fail the whole
-                        # archive; the rest still convert
-                        logger.warning(
-                            'no parsable data in %r inside the archive; '
-                            'skipping it', member.path,
-                        )
-                        continue
-                    ccp = CurveComposer(ccv)
+                    ccp = CurveComposer(converter)
             except KeyError as err:
                 print(f"Skip empty JCAMP {member.file_name}: {err}")
                 continue

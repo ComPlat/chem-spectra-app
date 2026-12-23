@@ -28,7 +28,7 @@ from chem_spectra.lib.composer.ms import MSComposer
 from chem_spectra.lib.composer.base import BaseComposer     # noqa: F401
 from chem_spectra.lib.converter.nmrium.base import NMRiumDataConverter
 from chem_spectra.lib.converter.jcamp.data_parse import UnparsableJcampData
-from chem_spectra.lib.converter.share import Params
+from chem_spectra.lib.converter.share import Params, UnconvertibleSpectrum
 import numpy as np
 
 from chem_spectra.lib.composer.overlay import (
@@ -278,11 +278,13 @@ class TransformerModel:
             mscv = JcampMSConverter(jbcv)
             mscp = MSComposer(mscv)
             return mscv, mscp, invalid_molfile
+        lcms_declined = False
         if jbcv.typ == 'LC/MS':
             lcms_cp = build_lcms_composer([tf.name], self.params)
             tf.close()
             if lcms_cp is not None:
                 return lcms_cp, lcms_cp, invalid_molfile
+            lcms_declined = True
             tf = store_str_in_tmp(self.file.core)
             jbcv = JcampBaseConverter(tf.name, self.params)
             tf.close()
@@ -302,6 +304,16 @@ class TransformerModel:
 
         try:
             ccv = JcampCurveConverter(final_decorated_jbcv)
+        except UnconvertibleSpectrum as err:
+            if not lcms_declined:
+                raise
+            # The file was sent as LC/MS and the LC/MS composer declined it;
+            # the curve path's own reason ("reads only as part of an LC/MS
+            # dataset") would tell the user to do what they just did.
+            raise UnconvertibleSpectrum(
+                'this LC/MS file could not be read as an LC/MS dataset, nor '
+                f'as a single spectrum: {err}'
+            ) from err
         except UnparsableJcampData:
             # Same shape as zip2cvp's failure return, so the controllers'
             # existing `if not cmpsr: abort(...)` handles it rather than the
@@ -364,6 +376,45 @@ class TransformerModel:
             )
         return active_file
 
+    def _convert_combine_files(self):
+        """Read every file before anything is drawn (chemotion#712, S-a).
+
+        A file the converter refuses -- no readable x range, a paged block --
+        refuses the overlay, and it does so here, before the first curve is
+        composed, rather than halfway through the drawing. A file with no
+        parsable data is still left out, as before.
+
+        Returns `(file, label, base converter, curve converter)` per usable
+        file; the curve converter is None for a mass spectrum, which is
+        drawn from the base converter.
+        """
+        converted = []
+        for file in self.multiple_files:
+            filename = shorten_label(file.name)
+            tf = store_str_in_tmp(file.core)
+            try:
+                jbcv = JcampBaseConverter(tf.name, self.params)
+                if jbcv.typ == 'MS':
+                    converted.append((file, filename, jbcv, None))
+                    continue
+                try:
+                    ccv = JcampCurveConverter(jbcv)
+                except UnparsableJcampData:
+                    # one unusable file should not lose the whole overlay;
+                    # if every file is unusable nothing is drawn and the
+                    # request is refused
+                    logger.warning(
+                        'no parsable data in %r; leaving it out of the '
+                        'combined image', filename,
+                    )
+                    continue
+                converted.append((file, filename, jbcv, ccv))
+            finally:
+                # the converters hold what they read; the file is not
+                # needed again, and a refusal must not leave it behind
+                tf.close()
+        return converted
+
     @drawing(**{'legend.loc': 'upper left'})
     def tf_combine(self, list_file_names=None, extraParams=None):
         if not self.multiple_files:
@@ -380,30 +431,16 @@ class TransformerModel:
         active_file = self._prepare_combine_files(list_file_names, curve_idx)
         extras = _combine_extras(extraParams)
 
+        converted = self._convert_combine_files()
+
         curves = []
         cv_mode = False
         active_tcp, active_y_values = None, None
-        for file in self.multiple_files:
-            tf = store_str_in_tmp(file.core)
-            jbcv = JcampBaseConverter(tf.name, self.params)
-            filename = shorten_label(file.name)
-            if jbcv.typ == 'MS':
+        for file, filename, jbcv, ccv in converted:
+            if ccv is None:
                 ms_curve = _ms_overlay_curve(jbcv, filename)
                 if ms_curve is not None:
                     curves.append(ms_curve)
-                tf.close()
-                continue
-            try:
-                ccv = JcampCurveConverter(jbcv)
-            except UnparsableJcampData:
-                # one unusable file should not lose the whole overlay; if
-                # every file is unusable nothing is drawn and the request
-                # is refused
-                logger.warning(
-                    'no parsable data in %r; leaving it out of the '
-                    'combined image', filename,
-                )
-                tf.close()
                 continue
             ccp = CurveComposer(ccv)
             technique = ccp._technique()
@@ -432,7 +469,6 @@ class TransformerModel:
             xlabel, ylabel = _overlay_labels(
                 technique, ccp.core.label, xlabel_set, ylabel_set,
             )
-            tf.close()
 
         if not xlabel and any(curve.sticks for curve in curves):
             # the MS image's own labels, unless a curve gives some; set after

@@ -136,3 +136,106 @@ def test_combine_images_refuses_with_the_reason(client):
 def test_a_block_with_an_x_range_is_untouched(client):
     response = _post(client, '/zip_jcamp_n_img', _read(IR), 'IR.dx')
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize('route', [
+    '/api/v1/chemspectra/file/convert',
+    '/zip_jcamp_n_img',
+])
+def test_an_lcms_file_the_lcms_composer_declines_says_so(client, route, monkeypatch):
+    """A file sent as LC/MS that the LC/MS composer declines fell through to
+    the curve path, whose reason ("reads only as part of an LC/MS dataset")
+    told the user to do what they had just done (chemotion#712, S-b)."""
+    import chem_spectra.model.transformer as transformer
+    monkeypatch.setattr(transformer, 'build_lcms_composer', lambda *args, **kwargs: None)
+
+    response = _post(client, route, PAGED_NTUPLES.format(datatype='LC/MS'))
+
+    assert response.status_code == 422
+    error = response.get_json()['error']
+    assert error.startswith('this LC/MS file could not be read as an LC/MS dataset')
+
+
+def _composed(monkeypatch, module):
+    """Record every curve composed through `module`'s CurveComposer."""
+    composed = []
+    original = module.CurveComposer
+
+    def recording(converter, *args, **kwargs):
+        composed.append(converter)
+        return original(converter, *args, **kwargs)
+
+    monkeypatch.setattr(module, 'CurveComposer', recording)
+    return composed
+
+
+def test_combine_images_refuses_a_rangeless_file_before_drawing(client, monkeypatch):
+    """chemotion#712, S-a: every file is read before the first curve is
+    composed, so a file without an x range refuses the overlay up front. `a.dx`
+    sorts first; it used to be composed before `b.dx` was refused."""
+    import chem_spectra.model.transformer as transformer
+    composed = _composed(monkeypatch, transformer)
+
+    response = client.post(
+        '/combine_images',
+        data={'files[]': [
+            (io.BytesIO(_read(IR).encode()), 'a.dx'),
+            (io.BytesIO(_ir_without_range().encode()), 'b.dx'),
+        ]},
+        content_type='multipart/form-data',
+    )
+
+    assert response.status_code == 422
+    assert 'x range' in response.get_json()['error']
+    assert composed == []
+
+
+def test_an_archive_refuses_a_rangeless_member_before_converting(monkeypatch):
+    """chemotion#712, S-a: the same for an archive. `a.dx` used to be
+    converted, and its image drawn, before `b.dx` refused the archive."""
+    import zipfile
+
+    from werkzeug.datastructures import FileStorage
+
+    import chem_spectra.model.bagit as bagit
+    from chem_spectra.controller.helper.file_container import FileContainer
+    from chem_spectra.lib.converter.share import UnconvertibleSpectrum
+    from chem_spectra.model.transformer import TransformerModel
+
+    composed = _composed(monkeypatch, bagit)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        archive.writestr('a.dx', _read(IR))
+        archive.writestr('b.dx', _ir_without_range())
+    buffer.seek(0)
+    file = FileContainer(FileStorage(stream=buffer, filename='spectra.zip',
+                                     content_type='application/zip'))
+
+    with pytest.raises(UnconvertibleSpectrum, match='x range'):
+        TransformerModel(
+            file, params={'fname': 'spectra.zip', 'ext': 'zip'}).zip2cvp()
+    assert composed == []
+
+
+def test_an_archive_of_good_members_still_converts_them_all(monkeypatch):
+    """The read pass and the compose pass keep every member, in order."""
+    import zipfile
+
+    from werkzeug.datastructures import FileStorage
+
+    from chem_spectra.controller.helper.file_container import FileContainer
+    from chem_spectra.model.transformer import TransformerModel
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        archive.writestr('a.dx', _read(IR))
+        archive.writestr('b.dx', _read(IR))
+    buffer.seek(0)
+    file = FileContainer(FileStorage(stream=buffer, filename='spectra.zip',
+                                     content_type='application/zip'))
+
+    converter, _, _ = TransformerModel(
+        file, params={'fname': 'spectra.zip', 'ext': 'zip'}).zip2cvp()
+
+    assert converter.archive_entry_stems == ['a', 'b']
+    assert len(converter.data) == 2 and len(converter.images) == 2
